@@ -2,7 +2,7 @@ services:
   - type: web
     name: amoryg-osint-api
     runtime: python
-    plan: starter
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
@@ -10,10 +10,8 @@ services:
       - key: API_TOKEN
         generateValue: true
       - key: DATABASE_PATH
-        value: /var/data/amoryg_osint.db
+        value: /tmp/amoryg_osint.db
       - key: CORS_ORIGINS
-        sync: false
-    disk:
-      name: amoryg-osint-data
-      mountPath: /var/data
-      sizeGB: 1
+        value: ""
+      - key: PUBLIC_SOURCE_DOMAINS
+        value: news.google.com,feeds.bbci.co.uk,feeds.npr.org,rss.dw.com
