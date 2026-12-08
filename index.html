@@ -4,64 +4,64 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090b10">
-  <meta name="description" content="AMORYG OSINT — فضای تحلیل منابع عمومی با ثبت شواهد و سطح اطمینان">
+  <meta name="description" content="AMORYG OSINT — جست‌وجو و تحلیل شواهد عمومی با ذکر منبع">
   <title>AMORYG OSINT — Public Intelligence Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="AMORYG OSINT home"><span class="brand-mark">A<span>/</span></span><span>AMORYG <small>OSINT WORKSPACE</small></span></a>
-    <div class="top-meta"><span class="status-dot"></span><span>PUBLIC-SOURCE MODE</span><span class="version">ALPHA 0.2</span></div>
+    <a class="brand" href="/" aria-label="AMORYG OSINT home"><span class="brand-mark">A<span>/</span></span><span>AMORYG <small>OSINT WORKSPACE</small></span></a>
+    <div class="top-meta"><span class="status-dot"></span><span>PUBLIC-SOURCE MODE</span><span class="version">ALPHA 0.5</span></div>
   </header>
-
   <main class="shell">
     <section class="intro">
       <div class="eyebrow"><span class="eyebrow-line"></span> OPEN SOURCE INTELLIGENCE / 001</div>
       <h1>ردیابیِ <em>شواهد</em>، نه حدس‌ها.</h1>
-      <p>فضای تحلیل داده‌های عمومی با ثبت منبع، زمان مشاهده و سطح اطمینان. هر نتیجه باید قابل بررسی و بازتولید باشد.</p>
+      <p>شناسه را وارد کن تا در نمایه خبرهای عمومی جست‌وجو شود. هر نتیجه همراه لینک و زمان نمایه‌شدن نمایش داده می‌شود.</p>
     </section>
-
     <section class="workspace">
-      <div class="section-head"><div><span class="kicker">01 / NEW CASE</span><h2>شروع بررسی</h2></div><span class="lock-label"> <span>●</span> PUBLIC DATA ONLY</span></div>
+      <div class="section-head"><div><span class="kicker">01 / PUBLIC SEARCH</span><h2>جست‌وجوی منبع عمومی</h2></div><span class="lock-label"><span>●</span> PUBLIC DATA ONLY</span></div>
       <form id="case-form" class="search-panel">
-        <label for="username">شناسه عمومی یا لینک پروفایل</label>
+        <label for="username">شناسه عمومی یا لینک پروفایل اینستاگرام</label>
         <div class="search-row">
           <div class="input-wrap"><span class="at">@</span><input id="username" name="username" value="emmiss_seq" maxlength="80" autocomplete="off" placeholder="username یا https://..." required></div>
-          <button type="submit"><span>ایجاد پرونده</span><b>←</b></button>
+          <button id="search-btn" type="submit"><span>شروع جست‌وجو</span><b>←</b></button>
         </div>
-        <div class="form-foot"><span>نمونه ورودی برای تست رابط کاربری</span><span>بدون ورود به حساب کاربری</span></div>
+        <div class="form-foot"><span>جست‌وجو در GDELT DOC 2.0</span><span>بدون ورود به حساب کاربری</span></div>
       </form>
     </section>
-
-    <section class="notice" role="note"><span class="notice-icon">i</span><div><strong>محدودیت دسترسی</strong><p>این نسخه فقط رابط و جریان کاری آزمایشی است و داده زنده اینستاگرام دریافت نمی‌کند. آیدی به‌تنهایی دسترسی به دایرکت، لایک‌های خصوصی، ریپلای استوری یا محتوای حساب خصوصی ایجاد نمی‌کند.</p></div></section>
-
+    <section class="notice" role="note"><span class="notice-icon">i</span><div><strong>محدوده و محدودیت جست‌وجو</strong><p>این ابزار فقط خبرهای عمومی نمایه‌شده در GDELT طی سه ماه اخیر را جست‌وجو می‌کند. نتیجه هم‌نامی، هویت فرد یا ارتباط خبر با حساب اینستاگرام را ثابت نمی‌کند. به دایرکت، لایک خصوصی، استوری خصوصی یا حساب خصوصی دسترسی ندارد.</p></div></section>
     <section id="report" class="report hidden" aria-live="polite">
-      <div class="section-head"><div><span class="kicker">02 / CASE OVERVIEW</span><h2>نمای پرونده</h2></div><span class="demo-tag">DEMO DATA</span></div>
-      <div class="case-strip"><div><small>CASE IDENTIFIER</small><strong id="case-id">AMY-0001</strong></div><div><small>SUBJECT INPUT</small><strong id="subject">@emmiss_seq</strong></div><div><small>COLLECTED AT</small><strong id="created-at">—</strong></div></div>
-      <div class="metrics">
-        <article class="metric"><span>منابع ثبت‌شده</span><strong>۰</strong><small>در انتظار اتصال منبع</small></article>
-        <article class="metric"><span>شواهد تأییدشده</span><strong>۰</strong><small>بدون داده ساختگی</small></article>
-        <article class="metric"><span>سطح اطمینان</span><strong>—</strong><small>هنوز قابل محاسبه نیست</small></article>
+      <div class="section-head"><div><span class="kicker">02 / SEARCH RESULTS</span><h2>نتایج جست‌وجو</h2></div><span id="result-state" class="demo-tag">READY</span></div>
+      <div class="case-strip">
+        <div><small>SUBJECT</small><strong id="subject">—</strong></div>
+        <div><small>RESULTS</small><strong id="result-count">0</strong></div>
+        <div><small>SEARCHED AT</small><strong id="created-at">—</strong></div>
       </div>
-      <div class="empty-state"><div class="empty-glyph">⌕</div><h3>هنوز شواهدی ثبت نشده است</h3><p>پس از اتصال یک منبع عمومی مجاز، هر مشاهده با لینک منبع، زمان ثبت و سطح اطمینان در این بخش نمایش داده می‌شود.</p></div>
-      <div class="report-actions"><button id="export-btn" class="secondary" type="button">خروجی JSON پرونده</button><button id="reset-btn" class="ghost" type="button">بستن پرونده</button></div>
+      <div id="metrics" class="metrics">
+        <article class="metric"><span>منبع جست‌وجو</span><strong>GDELT</strong><small>نمایه خبرهای عمومی</small></article>
+        <article class="metric"><span>نتایج</span><strong id="metric-results">۰</strong><small>تطبیق عبارت</small></article>
+        <article class="metric"><span>وضعیت</span><strong>نیازمند</strong><small>بازبینی انسانی</small></article>
+      </div>
+      <div id="results-list" class="results-list"></div>
+      <div id="search-notice" class="notice result-notice"><span class="notice-icon">i</span><div><strong>تفسیر نتایج</strong><p>هر نتیجه فقط یک تطبیق متنی است. قبل از نسبت‌دادن آن به شخص یا حساب موردنظر، منبع را جداگانه بررسی کن.</p></div></div>
+      <div class="report-actions"><button id="export-btn" class="secondary" type="button">خروجی JSON نتایج</button><button id="reset-btn" class="ghost" type="button">پاک‌کردن نتایج</button></div>
     </section>
-
     <section class="roadmap">
-      <div class="section-head"><div><span class="kicker">03 / BUILD STATUS</span><h2>نقشه توسعه</h2></div><span class="progress-label">PHASE 01 — UI FOUNDATION</span></div>
+      <div class="section-head"><div><span class="kicker">03 / BUILD STATUS</span><h2>وضعیت قابلیت‌ها</h2></div><span class="progress-label">ALPHA 0.5</span></div>
       <div class="phase-list">
-        <div class="phase done"><span class="phase-number">01</span><div><strong>رابط و ساختار پرونده</strong><small>ورودی، نمای پرونده، خروجی اولیه</small></div><span class="phase-state">READY</span></div>
-        <div class="phase active"><span class="phase-number">02</span><div><strong>مدل شواهد و API پرونده</strong><small>FastAPI، SQLite، احراز هویت و ثبت شواهد</small></div><span class="phase-state">BUILT</span></div>
-        <div class="phase"><span class="phase-number">03</span><div><strong>اتصال رابط به API و فرم ثبت شواهد</strong><small>اتصال امن پنل به backend</small></div><span class="phase-state">NEXT</span></div>
-        <div class="phase"><span class="phase-number">04</span><div><strong>تحلیل و گزارش</strong><small>تفکیک واقعیت، استنباط و داده ناموجود</small></div><span class="phase-state">PLANNED</span></div>
+        <div class="phase done"><span class="phase-number">01</span><div><strong>رابط متصل به بک‌اند</strong><small>جست‌وجوی واقعی از پنل، بدون افشای کلید API</small></div><span class="phase-state">READY</span></div>
+        <div class="phase done"><span class="phase-number">02</span><div><strong>جست‌وجوی خبر عمومی</strong><small>GDELT DOC 2.0، لینک و زمان نمایه‌شدن</small></div><span class="phase-state">READY</span></div>
+        <div class="phase active"><span class="phase-number">03</span><div><strong>توسعه پوشش منابع عمومی</strong><small>افزودن منابع مجاز دیگر و کنترل هم‌نامی</small></div><span class="phase-state">NEXT</span></div>
+        <div class="phase"><span class="phase-number">04</span><div><strong>تحلیل و گزارش شواهد</strong><small>تفکیک واقعیت، استنباط و داده ناموجود</small></div><span class="phase-state">PLANNED</span></div>
       </div>
     </section>
-    <footer><span>AMORYG OSINT <b>·</b> BUILT FOR TRACEABLE RESEARCH</span><span>NO PRIVATE-DATA ACCESS <b>·</b> NO UNSOURCED CLAIMS</span></footer>
+    <footer><span>AMORYG OSINT <b>·</b> TRACEABLE PUBLIC RESEARCH</span><span>NO PRIVATE-DATA ACCESS <b>·</b> NO UNSOURCED CLAIMS</span></footer>
   </main>
-  <script src="script.js"></script>
+  <script src="/script.js"></script>
 </body>
 </html>
