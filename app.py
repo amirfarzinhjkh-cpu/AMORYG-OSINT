@@ -158,7 +158,7 @@ def ensure_public_host(host: str):
             raise HTTPException(status_code=400, detail="Private, local, or reserved network targets are blocked.")
     return addresses
 
-def fetch_public_url(url: str) -> tuple[int, str, str]:
+def fetch_public_url(url: str, allow_404: bool = False) -> tuple[int, str, str]:
     try:
         validate_source(url)
     except ValueError as exc:
@@ -173,7 +173,7 @@ def fetch_public_url(url: str) -> tuple[int, str, str]:
             with client.stream("GET", url) as response:
                 if response.status_code in {301, 302, 303, 307, 308}:
                     raise HTTPException(status_code=400, detail="Redirects are disabled for source safety.")
-                if response.status_code >= 400:
+                if response.status_code >= 400 and not (allow_404 and response.status_code == 404):
                     raise HTTPException(status_code=502, detail=f"Source returned HTTP {response.status_code}.")
                 chunks = []
                 total = 0
@@ -189,7 +189,7 @@ def fetch_public_url(url: str) -> tuple[int, str, str]:
 def check_robots(feed_url: str):
     parsed = urlparse(feed_url)
     robots_url = f"https://{parsed.hostname}/robots.txt"
-    status, _, body = fetch_public_url(robots_url)
+    status, _, body = fetch_public_url(robots_url, allow_404=True)
     if status == 404:
         return
     parser = urllib.robotparser.RobotFileParser()
