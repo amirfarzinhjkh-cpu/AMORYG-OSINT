@@ -47,3 +47,8 @@ uvicorn app:app --reload
 It returns Server-Sent Events (`text/event-stream`). Each `progress` event contains `completed`, `total`, `percent`, provider statuses, and accumulated results. The final `complete` event contains the full result set and summary. The percentage is the share of providers that have completed, including providers that returned an error; it is not a measure of global web coverage.
 
 The Alpha 0.8 provider set is Bing Instagram index, Bing general web, GDELT, Wikipedia, Wikidata, GitHub, GitLab, Stack Overflow, Bluesky, Reddit, Sherlock, and Maigret. Maigret and Sherlock are limited to public username checks; Maigret profile parsing is disabled. Neither engine is configured with cookies, authenticated sessions, proxies, or access-control bypasses.
+
+
+## HikerAPI profile lookup (Alpha 0.9)
+
+The public search aggregator includes HikerAPI's `GET /v1/user/by/username` provider. Configure `HIKERAPI_TOKEN` in Render Environment. The server sends it only in the `x-access-key` header; it is never sent to the browser. The adapter returns basic profile metadata and the public/private flag. It does not request posts, stories, messages, or follower/following lists. Each lookup consumes the HikerAPI account quota. If the key is missing, rejected, or rate-limited, the provider is reported unavailable while other providers continue.
