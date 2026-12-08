@@ -1,20 +1,27 @@
 # AMORYG OSINT
 
-A privacy-conscious, public-source research workspace for analyzing publicly accessible social-media information.
+A privacy-conscious public-source research workspace with a case/evidence API.
 
-## Project status
+## Current release
 
-**Prototype — Phase 0 (repository initialization).**
+**Alpha 0.2 — case and evidence backend.**
 
-The first release is intended to accept a public profile URL or username as a case input, record the source and retrieval time for each observation, and produce a structured report with confidence labels. The sample input used during UI design is `emmiss_seq`; it is not a request to investigate that account.
+The repository now contains:
+- A Persian RTL browser prototype (index.html, style.css, script.js) with a demo case flow.
+- A FastAPI backend (app.py) for creating, viewing, and deleting cases and adding evidence records.
+- SQLite persistence, bearer-token authentication, input validation, and an HTTPS-only evidence-source URL policy.
+- A Render blueprint (render.yaml) with a persistent disk and generated API token.
+- API setup and endpoint documentation in API.md.
+
+The browser prototype still runs in demo/local mode; it is not yet wired to the backend. The backend does not scrape Instagram or fetch profile content. Evidence is entered by an authorized operator from lawful public sources.
 
 ## Intended scope
 
-- Public profile metadata that is available without bypassing access controls
-- Public posts and captions that can be lawfully accessed
-- Public links and explicitly public engagement signals, where a source makes them available
-- Evidence records with source URL, capture time, and confidence
-- Exportable JSON/CSV reports
+- Public information that can be accessed without bypassing access controls
+- Evidence records with source URL, observation timestamp, claim type, confidence, and notes
+- Explicit separation of fact, inference, and unknown
+- Exportable structured case data
+- User-controlled deletion of cases
 
 ## Out of scope
 
@@ -23,24 +30,20 @@ The first release is intended to accept a public profile URL or username as a ca
 - Doxxing, sensitive personal-data enrichment, covert tracking, or harassment
 - Circumventing platform rate limits or anti-abuse controls
 
-A username alone does not grant access to private activity. The tool must clearly distinguish verified public observations from inference and unknown data.
+A username alone does not grant access to private activity. Confidence is an assessment, not proof; conclusions must remain traceable to sources.
 
-## Planned architecture
+## Deploy
 
-1. **Input & validation** — normalize a username/profile URL and validate the target format.
-2. **Public-source adapters** — retrieve only data exposed through permitted public interfaces or user-authorized exports.
-3. **Evidence store** — retain source URL, timestamp, field, value, and confidence.
-4. **Analysis layer** — summarize public content and identify patterns without presenting speculation as fact.
-5. **Report UI** — show findings, provenance, limitations, and export options.
+See API.md for Render deployment, authentication, and local setup. Set a strong secret API_TOKEN; never commit credentials or tokens. Configure CORS_ORIGINS to the exact frontend origin before connecting a browser client.
 
-## Security requirements
+## Roadmap
 
-- Keep the repository private during development.
-- Never commit API keys, access tokens, cookies, or personal credentials.
-- Require authentication before any hosted deployment.
-- Apply request throttling, input validation, and audit logging.
-- Minimize retention of personal data and provide deletion controls.
+1. Alpha 0.1: UI foundation and demo case flow — complete.
+2. Alpha 0.2: Case/evidence API, SQLite persistence, authentication, deployment blueprint — implemented; requires deployment testing.
+3. Alpha 0.3: Connect the frontend to the authenticated API and add evidence-entry/report screens.
+4. Alpha 0.4: Review and integrate permitted public-source adapters only.
+5. Alpha 0.5: Analysis and provenance-aware reporting.
 
 ## Licensing
 
-The project may evaluate third-party open-source components. Before incorporating any dependency or source code, review its license and preserve required notices and source disclosures. No third-party code has been copied into this repository yet.
+No third-party source code has been copied into this repository. Review licenses and preserve required notices before adding dependencies or derived code.
