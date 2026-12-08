@@ -4,7 +4,7 @@ A privacy-conscious public-source research workspace with a case/evidence API.
 
 ## Current release
 
-**Alpha 0.9 — 13-source public search, HikerAPI profile lookup, Maigret + Sherlock engines, and live provider progress.**
+**Alpha 0.9.1 — 13-source public search, HikerAPI profile lookup, Maigret + Sherlock engines, exact-handle filtering for broad Bing results, and corrected provider diagnostics.**
 
 The repository now contains:
 - A Persian RTL browser UI served by FastAPI, with same-origin search and JSON export.
@@ -13,7 +13,7 @@ The repository now contains:
 - A Render blueprint (render.yaml) with a persistent disk and generated API token.
 - API setup and endpoint documentation in API.md.
 
-The Persian RTL browser UI is wired to the same-origin FastAPI search endpoint. Alpha 0.8 streams real provider completion events to the UI and adds HikerAPI Instagram profile lookup, Bing general web, GitLab, Stack Overflow, Bluesky, Reddit, plus the Maigret and Sherlock open-source username-search engines. Maigret is configured with a capped site set, low concurrency, no recursive search, and profile parsing disabled. Sherlock is limited to a curated public-site subset, without proxy or bypass configuration. Results are leads only; public-profile checks do not establish identity. The Instagram adapter searches indexed profile URLs only and does not access private content.
+The Persian RTL browser UI is wired to the same-origin FastAPI search endpoint. Alpha 0.9.1 streams real provider completion events to the UI, resolves the Maigret dataset from its installed package resources, gives HikerAPI HTTP 402 a billing-specific diagnostic, and filters unrelated broad Bing results. Alpha 0.9 adds HikerAPI Instagram profile lookup, Bing general web, GitLab, Stack Overflow, Bluesky, Reddit, plus the Maigret and Sherlock open-source username-search engines. Maigret is configured with a capped site set, low concurrency, no recursive search, and profile parsing disabled. Sherlock is limited to a curated public-site subset, without proxy or bypass configuration. Results are leads only; public-profile checks do not establish identity. The Instagram adapter searches indexed profile URLs only and does not access private content.
 
 ## Integrated open-source projects and attribution
 
@@ -25,7 +25,7 @@ The Maigret and Sherlock packages are installed from their published PyPI releas
 
 ## Search providers
 
-HikerAPI Instagram profile lookup, Bing Instagram index, Bing general web, GDELT, Wikipedia, Wikidata, GitHub, GitLab, Stack Overflow, Bluesky, Reddit, Sherlock, and Maigret. Some providers can be unavailable or rate-limited independently. The progress indicator counts provider completions, not the percentage of all data on the internet searched.
+HikerAPI Instagram profile lookup, Bing Instagram index, Bing general web, GDELT, Wikipedia, Wikidata, GitHub, GitLab, Stack Overflow, Bluesky, Reddit, Sherlock, and Maigret. Some providers can be unavailable or rate-limited independently. The progress indicator counts provider completions, not the percentage of all data on the internet searched. `provider_count` is the number of configured providers in that response; `successful_provider_count` and `failed_provider_count` distinguish successful and unavailable providers. Broad Bing results are retained only when the exact queried handle appears in the URL, title, or snippet.
 
 ## Intended scope
 
