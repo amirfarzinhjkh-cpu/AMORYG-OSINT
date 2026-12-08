@@ -23,7 +23,7 @@ from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-APP_VERSION = "0.6.0"
+APP_VERSION = "0.7.0"
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = os.getenv("DATABASE_PATH", "amoryg_osint.db")
 API_TOKEN = os.getenv("API_TOKEN", "")
@@ -489,8 +489,61 @@ def search_github_users(username: str, limit: int):
     return items
 
 
+
+def search_bing_instagram_profiles(username: str, limit: int):
+    """Find Instagram profile URLs indexed by Bing RSS; never fetch Instagram pages."""
+    host = "www.bing.com"
+    ensure_public_host(host)
+    try:
+        with httpx.Client(timeout=15.0, follow_redirects=False, headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/rss+xml, application/xml, text/xml",
+        }) as client:
+            response = client.get(
+                "https://www.bing.com/search",
+                params={"format": "rss", "q": f'site:instagram.com/{username} "{username}"'},
+            )
+        if response.status_code >= 400:
+            raise RuntimeError(f"Bing returned HTTP {response.status_code}")
+        if len(response.content) > MAX_FEED_BYTES:
+            raise RuntimeError("Bing RSS response exceeded size limit")
+        feed = feedparser.parse(response.content)
+    except (httpx.HTTPError, ValueError) as exc:
+        raise RuntimeError(f"Bing public search unavailable: {str(exc)[:160]}") from exc
+
+    items, seen = [], set()
+    reserved = {"p", "reel", "reels", "stories", "explore", "accounts", "about", "direct"}
+    for entry in feed.entries[:max(1, min(limit * 3, 30))]:
+        raw_url = str(entry.get("link") or "").strip()
+        parsed = urlparse(raw_url)
+        if parsed.scheme != "https" or parsed.hostname not in {"instagram.com", "www.instagram.com"}:
+            continue
+        parts = [part for part in parsed.path.split("/") if part]
+        if not parts or parts[0].lower() in reserved or parts[0].lower() != username.lower():
+            continue
+        profile_url = f"https://www.instagram.com/{parts[0]}/"
+        if profile_url.lower() in seen:
+            continue
+        seen.add(profile_url.lower())
+        title = BeautifulSoup(str(entry.get("title") or ""), "html.parser").get_text(" ", strip=True)[:300]
+        snippet = BeautifulSoup(str(entry.get("description") or ""), "html.parser").get_text(" ", strip=True)[:500]
+        items.append({
+            "title": title or f"Instagram profile candidate: @{parts[0]}",
+            "url": profile_url,
+            "domain": "instagram.com",
+            "indexed_at": None,
+            "provider": "Bing Web Search",
+            "snippet": snippet or "این لینک در نمایه عمومی موتور جست‌وجو پیدا شده؛ وجود فعلی حساب و وضعیت خصوصی/عمومی آن مستقلاً تأیید نشده است.",
+            "result_type": "instagram_profile_candidate",
+            "profile_status": "unknown",
+        })
+        if len(items) >= limit:
+            break
+    return items
+
 def search_public_multi(username: str, limit: int):
     providers = [
+        ("Instagram profiles (Bing index)", lambda: search_bing_instagram_profiles(username, limit)),
         ("GDELT", lambda: [{
             "title": str(a.get("title") or "")[:500],
             "url": str(a.get("url") or ""),
@@ -543,11 +596,12 @@ def quick_public_search(payload: QuickSearchRequest, request: Request):
         "items_found": len(results),
         "results": results,
         "notice": "این نتایج تطبیق متنی/نمایه‌ای هستند؛ هویت، مالکیت حساب یا ارتباط نتیجه با شخص را اثبات نمی‌کنند.",
-        "coverage": "GDELT news index (3 months), Wikipedia, Wikidata and public GitHub user search. Not the entire web and not Instagram private or profile content.",
+        "coverage": "Bing-indexed Instagram profile URL candidates, GDELT news index (3 months), Wikipedia, Wikidata and public GitHub user search. Search-index matches do not confirm account existence or privacy status; unindexed accounts may not appear.",
         "attribution": [
             "https://www.gdeltproject.org/",
             "https://www.mediawiki.org/wiki/API",
-            "https://docs.github.com/en/rest/search/search"
+            "https://docs.github.com/en/rest/search/search",
+            "https://github.com/soxoj/maigret"
         ]
     }
 
