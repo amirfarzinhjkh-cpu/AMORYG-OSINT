@@ -17,7 +17,7 @@ function normalizeInput(value){
   const raw=value.trim();
   if(!raw) throw new Error("شناسه یا لینک را وارد کن.");
   let username=raw;
-  if(/^https?:\/\//i.test(raw)){
+  if(/^https:\/\//i.test(raw)){
     let url;
     try{url=new URL(raw)}catch{throw new Error("لینک واردشده معتبر نیست.")}
     if(!/(^|\.)instagram\.com$/i.test(url.hostname)) throw new Error("فقط لینک instagram.com پذیرفته می‌شود.");
