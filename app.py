@@ -27,7 +27,7 @@ from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-APP_VERSION = "0.9.0"
+APP_VERSION = "0.9.1"
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = os.getenv("DATABASE_PATH", "amoryg_osint.db")
 API_TOKEN = os.getenv("API_TOKEN", "")
