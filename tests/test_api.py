@@ -19,7 +19,7 @@ def setup_function():
 def test_health_is_public():
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json()["version"] == "0.7.0"
+    assert response.json()["version"] == "0.8.0"
 
 def test_frontend_is_served_by_api():
     page = client.get("/")
@@ -121,3 +121,37 @@ def test_quick_search_returns_partial_results_if_provider_fails(monkeypatch):
     assert response.status_code == 200
     assert response.json()["provider_count"] == 4
     assert response.json()["providers"][-1]["status"] == "unavailable"
+
+
+
+def test_progress_stream_reports_completed_providers(monkeypatch):
+    empty = lambda *args, **kwargs: []
+    for name in [
+        "search_bing_instagram_profiles", "search_bing_web_mentions",
+        "search_gdelt", "search_wikipedia", "search_wikidata",
+        "search_github_users", "search_gitlab_users",
+        "search_stackoverflow_users", "search_bluesky_actors",
+        "search_reddit_profile", "search_sherlock_accounts",
+    ]:
+        monkeypatch.setattr(api, name, empty)
+    async def empty_maigret(username, limit):
+        return []
+    monkeypatch.setattr(api, "search_maigret_accounts", empty_maigret)
+    response = client.post("/api/search/progress", json={"username": "sample_user"})
+    assert response.status_code == 200
+    assert "event: progress" in response.text
+    assert "event: complete" in response.text
+    assert '"percent": 100' in response.text
+    assert '"total": 12' in response.text
+
+
+def test_new_public_adapters_normalize_only_public_profile_results(monkeypatch):
+    monkeypatch.setattr(api, "_public_json_get", lambda host, url, params: [
+        {"username": "sample_user", "web_url": "https://gitlab.com/sample_user"}
+    ] if host == "gitlab.com" else {
+        "items": [{"display_name": "sample_user", "link": "https://stackoverflow.com/users/123/sample-user"}]
+    })
+    gitlab = api.search_gitlab_users("sample_user", 10)
+    stack = api.search_stackoverflow_users("sample_user", 10)
+    assert gitlab[0]["url"] == "https://gitlab.com/sample_user"
+    assert stack[0]["domain"] == "stackoverflow.com"
