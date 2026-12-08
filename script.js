@@ -62,7 +62,7 @@ form.addEventListener("submit",async event=>{
   try{username=normalizeInput(input.value)}catch(error){window.alert(error.message);return}
   searchButton.disabled=true;searchButton.querySelector("span").textContent="در حال جست‌وجو…";
   report.classList.remove("hidden");resultState.textContent="SEARCHING";resultsList.replaceChildren();providerStatus.replaceChildren();
-  const loading=document.createElement("div");loading.className="empty-state";loading.textContent="در حال جست‌وجو در نمایه خبرهای عمومی…";resultsList.append(loading);
+  const loading=document.createElement("div");loading.className="empty-state";loading.textContent="در حال جست‌وجو برای لینک‌های پروفایل اینستاگرامِ نمایه‌شده و سایر منابع عمومی…";resultsList.append(loading);
   report.scrollIntoView({behavior:"smooth",block:"start"});
   try{
     const response=await fetch("/api/search/public",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,max_items:25})});
