@@ -22,7 +22,7 @@ def setup_function():
 def test_health_is_public():
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json()["version"] == "0.3.0"
+    assert response.json()["version"] == "0.4.0"
 
 
 def test_case_requires_auth_and_can_be_created():
@@ -76,3 +76,20 @@ def test_rss_collector_saves_public_feed_items(monkeypatch):
     assert response.json()["items_added"] == 1
     stored = client.get(f"/api/cases/{case_id}", headers=AUTH).json()
     assert stored["evidence"][0]["field"] == "rss_item"
+
+
+def test_public_search_saves_gdelt_hits(monkeypatch):
+    created = client.post("/api/cases", headers=AUTH, json={"subject": "emmiss_seq"})
+    case_id = created.json()["case_id"]
+    monkeypatch.setattr(api, "search_gdelt", lambda query, max_records=25: [{
+        "title": "Sample public article",
+        "url": "https://example.org/article/1",
+        "domain": "example.org",
+        "seendate": "20261208120000",
+    }])
+    response = client.post(f"/api/cases/{case_id}/search/public?max_items=5", headers=AUTH)
+    assert response.status_code == 200
+    assert response.json()["provider"] == "GDELT DOC 2.0"
+    assert response.json()["items_added"] == 1
+    stored = client.get(f"/api/cases/{case_id}", headers=AUTH).json()
+    assert stored["evidence"][0]["field"] == "public_news_mention"
