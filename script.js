@@ -92,8 +92,8 @@ form.addEventListener("submit",async event=>{
   searchButton.disabled=true;searchButton.querySelector("span").textContent="در حال جست‌وجو…";
   report.classList.remove("hidden");resultState.textContent="SEARCHING";resultsList.replaceChildren();providerStatus.replaceChildren();
   subject.textContent="@"+username;resultCount.textContent="0";metricResults.textContent="0";metricSources.textContent="0";
-  setProgress(0,12,0,"در حال اتصال به ۱۲ موتور و منبع عمومی…");
-  const loading=document.createElement("div");loading.className="empty-state";loading.textContent="در حال اجرای جست‌وجوی چندمنبعی؛ نتایج به‌تدریج نمایش داده می‌شوند…";resultsList.append(loading);
+  setProgress(0,13,0,"در حال اتصال به ۱۳ موتور و منبع عمومی…");
+  const loading=document.createElement("div");loading.className="empty-state";loading.textContent="در حال اجرای جست‌وجوی ۱۳ منبع؛ نتایج به‌تدریج نمایش داده می‌شوند…";resultsList.append(loading);
   report.scrollIntoView({behavior:"smooth",block:"start"});
   let partial={username,providers:[],results:[],searched_at:null};
   try{
@@ -120,7 +120,7 @@ form.addEventListener("submit",async event=>{
       }
     }
     if(!completeData)throw new Error("جریان نتایج پیش از دریافت پیام پایان قطع شد.");
-    activeReport={product:"AMORYG OSINT",version:"0.8.0",...completeData};
+    activeReport={product:"AMORYG OSINT",version:"0.9.1",...completeData};
     subject.textContent="@"+completeData.username;resultCount.textContent=faNumber(completeData.items_found);
     metricResults.textContent=faNumber(completeData.items_found);
     createdAt.textContent=new Date(completeData.searched_at).toLocaleString("fa-IR");
