@@ -4,7 +4,7 @@ A privacy-conscious public-source research workspace with a case/evidence API.
 
 ## Current release
 
-**Alpha 0.7 — indexed Instagram profile discovery plus multi-source public search, case/evidence and RSS/Atom collection.**
+**Alpha 0.8 — 12-source public search, Maigret + Sherlock engines, and live provider progress.**
 
 The repository now contains:
 - A Persian RTL browser UI served by FastAPI, with same-origin search and JSON export.
@@ -13,7 +13,19 @@ The repository now contains:
 - A Render blueprint (render.yaml) with a persistent disk and generated API token.
 - API setup and endpoint documentation in API.md.
 
-The Persian RTL browser UI is wired to the same-origin FastAPI search endpoint. Alpha 0.7 adds a Bing RSS adapter that searches only search-engine-indexed Instagram profile URLs. It does not fetch Instagram pages, bypass login, or access private content. A returned URL is only a candidate: the account may have changed, been removed, or be unindexed, and its privacy status is not verified.
+The Persian RTL browser UI is wired to the same-origin FastAPI search endpoint. Alpha 0.8 streams real provider completion events to the UI and adds Bing general web, GitLab, Stack Overflow, Bluesky, Reddit, plus the Maigret and Sherlock open-source username-search engines. Maigret is configured with a capped site set, low concurrency, no recursive search, and profile parsing disabled. Sherlock is limited to a curated public-site subset, without proxy or bypass configuration. Results are leads only; public-profile checks do not establish identity. The Instagram adapter searches indexed profile URLs only and does not access private content.
+
+## Integrated open-source projects and attribution
+
+- [Maigret](https://github.com/soxoj/maigret) — MIT; capped public-site username checks, with profile parsing disabled.
+- [Sherlock](https://github.com/sherlock-project/sherlock) — MIT; curated public-site username checks, with no proxy or access-control bypass configuration.
+- [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) — reference dataset for future adapter evaluation only; the upstream project is archived and its detections can become stale.
+
+The Maigret and Sherlock packages are installed from their published PyPI releases. No third-party source files are copied into this repository; retain their licenses and notices as required by their distributions.
+
+## Search providers
+
+Bing Instagram index, Bing general web, GDELT, Wikipedia, Wikidata, GitHub, GitLab, Stack Overflow, Bluesky, Reddit, Sherlock, and Maigret. Some providers can be unavailable or rate-limited independently. The progress indicator counts provider completions, not the percentage of all data on the internet searched.
 
 ## Intended scope
 
@@ -42,8 +54,9 @@ See API.md for Render deployment, authentication, and local setup. Set a strong 
 2. Alpha 0.2: Case/evidence API, SQLite persistence, authentication, deployment blueprint — implemented; requires deployment testing.
 3. Alpha 0.5: Same-origin frontend and stateless public search — implemented.
 4. Alpha 0.6: Multi-source public index adapters — implemented; live provider availability varies.
-5. Alpha 0.7: Bing RSS search for indexed Instagram profile URL candidates — implemented; does not verify account privacy or access private content.
-6. Next: provenance-aware case review, stronger matching, and more permitted public data sources.
+5. Alpha 0.7: Bing RSS search for indexed Instagram profile URL candidates — implemented.
+6. Alpha 0.8: 12 public search providers, Maigret + Sherlock engines, and SSE progress — implemented; live availability varies.
+7. Next: provider-level evidence provenance, improved false-positive review, and a persistent search history.
 
 ## Licensing
 
