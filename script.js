@@ -68,7 +68,7 @@ form.addEventListener("submit",async event=>{
     const response=await fetch("/api/search/public",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,max_items:25})});
     const data=await response.json();
     if(!response.ok) throw new Error(data.detail||"جست‌وجو ناموفق بود.");
-    activeReport={product:"AMORYG OSINT",version:"0.5.0",...data};
+    activeReport={product:"AMORYG OSINT",version:"0.6.0",...data};
     subject.textContent="@"+data.username;resultCount.textContent=faNumber(data.items_found);
     metricResults.textContent=faNumber(data.items_found);
     createdAt.textContent=new Date(data.searched_at).toLocaleString("fa-IR");
