@@ -1,5 +1,4 @@
 import os
-
 os.environ.setdefault("API_TOKEN", "test-token")
 os.environ.setdefault("DATABASE_PATH", "/tmp/amoryg-osint-tests.db")
 os.environ.setdefault("PUBLIC_SOURCE_DOMAINS", "example.org")
@@ -10,7 +9,6 @@ import app as api
 client = TestClient(api.app)
 AUTH = {"Authorization": "Bearer test-token"}
 
-
 def setup_function():
     api.DB_PATH = "/tmp/amoryg-osint-tests.db"
     with api.db() as conn:
@@ -18,44 +16,40 @@ def setup_function():
         conn.execute("DELETE FROM cases")
     api.init_db()
 
-
 def test_health_is_public():
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json()["version"] == "0.4.0"
+    assert response.json()["version"] == "0.5.0"
 
+def test_frontend_is_served_by_api():
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "AMORYG OSINT" in page.text
+    assert client.get("/script.js").status_code == 200
+    assert client.get("/style.css").status_code == 200
 
 def test_case_requires_auth_and_can_be_created():
     denied = client.post("/api/cases", json={"subject": "emmiss_seq"})
     assert denied.status_code == 401
-
     created = client.post("/api/cases", headers=AUTH, json={"subject": "@emmiss_seq"})
     assert created.status_code == 200
     payload = created.json()
     assert payload["subject"] == "emmiss_seq"
     assert payload["case_id"].startswith("AMY-")
 
-
 def test_evidence_record_round_trip():
     created = client.post("/api/cases", headers=AUTH, json={"subject": "sample_user"})
     case_id = created.json()["case_id"]
-    added = client.post(
-        f"/api/cases/{case_id}/evidence",
-        headers=AUTH,
-        json={
-            "claim_type": "fact",
-            "field": "public_bio",
-            "value": "Publicly displayed profile text",
-            "source_url": "https://example.org/profile",
-            "confidence": 80,
-        },
-    )
+    added = client.post(f"/api/cases/{case_id}/evidence", headers=AUTH, json={
+        "claim_type": "fact", "field": "public_bio",
+        "value": "Publicly displayed profile text",
+        "source_url": "https://example.org/profile", "confidence": 80,
+    })
     assert added.status_code == 200
     result = client.get(f"/api/cases/{case_id}", headers=AUTH)
     assert result.status_code == 200
     assert len(result.json()["evidence"]) == 1
     assert result.json()["metrics"]["sources"] == 1
-
 
 def test_rss_collector_saves_public_feed_items(monkeypatch):
     created = client.post("/api/cases", headers=AUTH, json={"subject": "sample_user"})
@@ -67,25 +61,19 @@ def test_rss_collector_saves_public_feed_items(monkeypatch):
     </channel></rss>"""
     monkeypatch.setattr(api, "check_robots", lambda url: None)
     monkeypatch.setattr(api, "fetch_public_url", lambda url, allow_404=False: (200, "application/rss+xml", xml))
-    response = client.post(
-        f"/api/cases/{case_id}/collect/rss",
-        headers=AUTH,
-        json={"feed_url": "https://example.org/feed.xml", "max_items": 5},
-    )
+    response = client.post(f"/api/cases/{case_id}/collect/rss", headers=AUTH,
+        json={"feed_url": "https://example.org/feed.xml", "max_items": 5})
     assert response.status_code == 200
     assert response.json()["items_added"] == 1
     stored = client.get(f"/api/cases/{case_id}", headers=AUTH).json()
     assert stored["evidence"][0]["field"] == "rss_item"
 
-
 def test_public_search_saves_gdelt_hits(monkeypatch):
     created = client.post("/api/cases", headers=AUTH, json={"subject": "emmiss_seq"})
     case_id = created.json()["case_id"]
     monkeypatch.setattr(api, "search_gdelt", lambda query, max_records=25: [{
-        "title": "Sample public article",
-        "url": "https://example.org/article/1",
-        "domain": "example.org",
-        "seendate": "20261208120000",
+        "title": "Sample public article", "url": "https://example.org/article/1",
+        "domain": "example.org", "seendate": "20261208120000",
     }])
     response = client.post(f"/api/cases/{case_id}/search/public?max_items=5", headers=AUTH)
     assert response.status_code == 200
@@ -93,3 +81,15 @@ def test_public_search_saves_gdelt_hits(monkeypatch):
     assert response.json()["items_added"] == 1
     stored = client.get(f"/api/cases/{case_id}", headers=AUTH).json()
     assert stored["evidence"][0]["field"] == "public_news_mention"
+
+def test_quick_search_is_stateless_and_validated(monkeypatch):
+    monkeypatch.setattr(api, "search_gdelt", lambda query, max_records=25: [{
+        "title": "Public headline", "url": "https://example.org/story",
+        "domain": "example.org", "seendate": "20261208120000",
+    }])
+    response = client.post("/api/search/public", json={"username": "@emmiss_seq"})
+    assert response.status_code == 200
+    assert response.json()["items_found"] == 1
+    assert response.json()["results"][0]["status"] == "unreviewed_match"
+    bad = client.post("/api/search/public", json={"username": "bad username"})
+    assert bad.status_code == 422
