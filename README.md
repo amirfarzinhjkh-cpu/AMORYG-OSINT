@@ -4,7 +4,7 @@ A privacy-conscious public-source research workspace with a case/evidence API.
 
 ## Current release
 
-**Alpha 0.2 — case and evidence backend.**
+**Alpha 0.3 — case/evidence backend plus allowlisted public RSS/Atom collection.**
 
 The repository now contains:
 - A Persian RTL browser prototype (index.html, style.css, script.js) with a demo case flow.
