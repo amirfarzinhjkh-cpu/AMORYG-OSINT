@@ -2,3 +2,12 @@
 .results-list{display:grid;gap:12px;margin-top:16px}.result-card{padding:18px;border:1px solid var(--line);background:#101620;border-radius:5px}.result-top{display:flex;justify-content:space-between;color:var(--muted);font:10px var(--mono);margin-bottom:10px}.result-number{color:var(--accent)}.result-card h3{font-size:14px;line-height:1.9;margin:0 0 8px;overflow-wrap:anywhere}.result-meta{font-size:10px;color:var(--muted);direction:ltr;text-align:right}.result-card a{display:inline-block;color:var(--accent);font-size:11px;text-decoration:none;margin-top:6px}.result-notice{margin:18px 0}.search-row button:disabled{opacity:.55;cursor:wait}.empty-state{margin-top:12px}
 
 .provider-status{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.provider-chip{border:1px solid var(--line);border-radius:3px;padding:7px 10px;font-size:10px;color:var(--muted)}.provider-ok{border-color:#b8f36b55;color:var(--accent)}.provider-fail{border-color:#d58b7a55;color:#d9a394}.result-snippet{font-size:11px;line-height:1.9;color:#9da8b8;margin:0 0 8px}
+
+.progress-panel{display:flex;align-items:center;gap:22px;margin:14px 0;padding:20px;border:1px solid var(--line);background:#0b0f16;border-radius:5px}
+.progress-ring{--progress:0%;width:92px;height:92px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--accent) var(--progress),#26303d 0);position:relative}
+.progress-ring:before{content:"";position:absolute;inset:7px;background:#0b0f16;border-radius:50%}
+.progress-ring span{position:relative;z-index:1;font:600 19px var(--mono);color:var(--accent)}
+.progress-copy{flex:1;min-width:0}.progress-copy strong,.progress-copy small{display:block}.progress-copy strong{font-size:13px}.progress-copy small{font:10px var(--mono);color:var(--cyan);margin:5px 0 11px}
+.progress-track{height:6px;border-radius:8px;background:#26303d;overflow:hidden}.progress-track span{display:block;width:0;height:100%;background:var(--accent);transition:width .25s ease}
+.progress-copy p{margin:8px 0 0;color:var(--muted);font-size:10px;line-height:1.8}
+@media(max-width:620px){.progress-panel{gap:14px;padding:15px}.progress-ring{width:76px;height:76px}.progress-ring span{font-size:16px}.progress-copy strong{font-size:11px}}
