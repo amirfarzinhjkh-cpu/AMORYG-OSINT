@@ -42,7 +42,8 @@ See API.md for Render deployment, authentication, and local setup. Set a strong 
 2. Alpha 0.2: Case/evidence API, SQLite persistence, authentication, deployment blueprint — implemented; requires deployment testing.
 3. Alpha 0.5: Same-origin frontend and stateless public search — implemented.
 4. Alpha 0.6: Multi-source public index adapters — implemented; live provider availability varies.
-5. Next: provenance-aware case review, stronger matching, and more permitted public data sources.
+5. Alpha 0.7: Bing RSS search for indexed Instagram profile URL candidates — implemented; does not verify account privacy or access private content.
+6. Next: provenance-aware case review, stronger matching, and more permitted public data sources.
 
 ## Licensing
 
