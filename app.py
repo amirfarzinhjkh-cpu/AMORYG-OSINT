@@ -26,7 +26,7 @@ from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-APP_VERSION = "0.8.0"
+APP_VERSION = "0.9.0"
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = os.getenv("DATABASE_PATH", "amoryg_osint.db")
 API_TOKEN = os.getenv("API_TOKEN", "")
@@ -675,6 +675,78 @@ def _load_sherlock_sites():
     return sites
 
 
+def search_hikerapi_profile(username: str, limit: int):
+    """Fetch one Instagram profile record via HikerAPI; never request private media."""
+    token = os.getenv("HIKERAPI_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("HIKERAPI_TOKEN is not configured on the server")
+    url = "https://api.hikerapi.com/v1/user/by/username"
+    try:
+        with httpx.Client(timeout=18.0, follow_redirects=False, headers={
+            "x-access-key": token,
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        }) as client:
+            response = client.get(url, params={"username": username})
+        if response.status_code == 401 or response.status_code == 403:
+            raise RuntimeError("HikerAPI rejected the API key or account permissions")
+        if response.status_code == 404:
+            return []
+        if response.status_code == 429:
+            raise RuntimeError("HikerAPI rate limit reached")
+        if response.status_code >= 400:
+            raise RuntimeError(f"HikerAPI returned HTTP {response.status_code}")
+        if len(response.content) > MAX_FEED_BYTES:
+            raise RuntimeError("HikerAPI response exceeded size limit")
+        profile = response.json()
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"HikerAPI request failed: {str(exc)[:160]}") from exc
+    if not isinstance(profile, dict) or not profile.get("username"):
+        raise RuntimeError("HikerAPI returned an unexpected profile response")
+
+    handle = str(profile.get("username") or username).strip()
+    is_private = bool(profile.get("is_private", False))
+    is_verified = bool(profile.get("is_verified", False))
+    details = [
+        f"Username: @{handle}",
+        f"Account type: {'private' if is_private else 'public'}",
+        f"Verified: {'yes' if is_verified else 'no'}",
+    ]
+    for field, label in (
+        ("full_name", "Display name"),
+        ("follower_count", "Followers"),
+        ("following_count", "Following"),
+        ("media_count", "Posts"),
+    ):
+        value = profile.get(field)
+        if value not in (None, ""):
+            details.append(f"{label}: {str(value)[:120]}")
+    biography = str(profile.get("biography") or "").strip()
+    if biography:
+        details.append("Bio: " + biography[:500])
+    external_url = str(profile.get("external_url") or "").strip()
+    if external_url.startswith("https://"):
+        details.append("Public bio link: " + external_url[:500])
+
+    return [{
+        "title": f"Instagram profile: @{handle}",
+        "url": f"https://www.instagram.com/{handle}/",
+        "domain": "instagram.com",
+        "indexed_at": None,
+        "provider": "HikerAPI",
+        "snippet": " | ".join(details) + (
+            " | Private account: no posts, stories, followers list, or private content were requested."
+            if is_private else " | Profile metadata returned by HikerAPI; verify manually."
+        ),
+        "result_type": "instagram_profile",
+        "profile_status": "private" if is_private else "public",
+        "is_verified": is_verified,
+        "follower_count": profile.get("follower_count"),
+        "following_count": profile.get("following_count"),
+        "media_count": profile.get("media_count"),
+    }]
+
+
 def search_sherlock_accounts(username: str, limit: int):
     """Use Sherlock's maintained public-site definitions; no proxies or bypass modes."""
     from sherlock_project.sherlock import sherlock
@@ -782,6 +854,7 @@ async def quick_public_search_progress(payload: QuickSearchRequest, request: Req
     async def event_stream():
         providers = [
             ("Instagram profile index · Bing", lambda: search_bing_instagram_profiles(payload.username, payload.max_items)),
+            ("Instagram profile · HikerAPI", lambda: search_hikerapi_profile(payload.username, payload.max_items)),
             ("Bing general web", lambda: search_bing_web_mentions(payload.username, payload.max_items)),
             ("GDELT news", lambda: [{
                 "title": str(a.get("title") or "")[:500], "url": str(a.get("url") or ""),
@@ -858,6 +931,7 @@ async def quick_public_search_progress(payload: QuickSearchRequest, request: Req
 def search_public_multi(username: str, limit: int):
     providers = [
         ("Instagram profiles (Bing index)", lambda: search_bing_instagram_profiles(username, limit)),
+        ("Instagram profile (HikerAPI)", lambda: search_hikerapi_profile(username, limit)),
         ("GDELT", lambda: [{
             "title": str(a.get("title") or "")[:500],
             "url": str(a.get("url") or ""),
