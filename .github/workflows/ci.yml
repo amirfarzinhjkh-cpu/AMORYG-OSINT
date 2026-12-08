@@ -1,0 +1,25 @@
+name: API checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pytest
+      - name: Run tests
+        env:
+          API_TOKEN: ci-test-token
+          DATABASE_PATH: /tmp/amoryg-osint-ci.db
+          PUBLIC_SOURCE_DOMAINS: example.org
+        run: pytest -q
