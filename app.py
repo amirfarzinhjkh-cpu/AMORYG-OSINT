@@ -395,6 +395,24 @@ class QuickSearchRequest(BaseModel):
         except ValueError as exc:
             raise ValueError(str(exc)) from exc
 
+_quick_search_hits = {}
+_quick_search_lock = threading.Lock()
+QUICK_SEARCH_WINDOW = 60
+QUICK_SEARCH_LIMIT = 10
+
+def enforce_quick_search_limit(client_key: str):
+    now = time.monotonic()
+    with _quick_search_lock:
+        recent = [stamp for stamp in _quick_search_hits.get(client_key, []) if now - stamp < QUICK_SEARCH_WINDOW]
+        if len(recent) >= QUICK_SEARCH_LIMIT:
+            raise HTTPException(status_code=429, detail="Search limit reached. Try again in about one minute.")
+        recent.append(now)
+        _quick_search_hits[client_key] = recent
+        if len(_quick_search_hits) > 2000:
+            for key in list(_quick_search_hits)[:1000]:
+                if key != client_key:
+                    _quick_search_hits.pop(key, None)
+
 def _public_json_get(host: str, url: str, params: dict):
     ensure_public_host(host)
     with httpx.Client(timeout=12.0, follow_redirects=False, headers={
@@ -512,8 +530,10 @@ def search_public_multi(username: str, limit: int):
 
 
 @app.post("/api/search/public")
-def quick_public_search(payload: QuickSearchRequest):
+def quick_public_search(payload: QuickSearchRequest, request: Request):
     """Stateless search across selected public indexes and public profile APIs."""
+    client_key = request.client.host if request.client else "unknown"
+    enforce_quick_search_limit(client_key)
     results, providers = search_public_multi(payload.username, payload.max_items)
     return {
         "username": payload.username,
