@@ -68,7 +68,7 @@ The collector:
 - Requires bearer-token authentication and an existing case.
 - Allows only HTTPS URLs on the explicit `PUBLIC_SOURCE_DOMAINS` allowlist.
 - Rejects private/reserved IP addresses, blocks redirects, and caps responses at 2 MB.
-- Checks the feed URL against the host's robots.txt before collection.
+- Checks the feed URL against the host's robots.txt before collection (a missing robots.txt is treated as no published restriction; other retrieval errors fail closed).
 - Reads at most 20 RSS/Atom items per request and de-duplicates item URLs per case.
 - Stores the article title and summary with the public item URL and collection timestamp.
 
