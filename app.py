@@ -1,5 +1,7 @@
 import os
 import re
+import time
+import threading
 import json
 import socket
 import ipaddress
@@ -19,12 +21,16 @@ from fastapi import FastAPI, Header, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 DB_PATH = os.getenv("DATABASE_PATH", "amoryg_osint.db")
 API_TOKEN = os.getenv("API_TOKEN", "")
 PUBLIC_SOURCE_DOMAINS = {x.strip().lower() for x in os.getenv("PUBLIC_SOURCE_DOMAINS", "").split(",") if x.strip()}
 USER_AGENT = "AMORYG-OSINT/0.3 (+public-source research; contact: project owner)"
 MAX_FEED_BYTES = 2_000_000
+GDELT_API = "https://api.gdeltproject.org/api/v2/doc/doc"
+GDELT_MIN_INTERVAL = 5.0
+_gdelt_lock = threading.Lock()
+_gdelt_last_request = 0.0
 if not API_TOKEN:
     raise RuntimeError("API_TOKEN is required. Set a long random secret before starting the API.")
 
@@ -198,6 +204,44 @@ def check_robots(feed_url: str):
     if not parser.can_fetch(USER_AGENT, feed_url):
         raise HTTPException(status_code=403, detail="The source robots.txt disallows automated access to this feed.")
 
+def search_gdelt(query: str, max_records: int = 25):
+    """Search GDELT's documented public DOC 2.0 API; no article pages are crawled."""
+    global _gdelt_last_request
+    ensure_public_host("api.gdeltproject.org")
+    with _gdelt_lock:
+        now = time.monotonic()
+        wait = GDELT_MIN_INTERVAL - (now - _gdelt_last_request)
+        if wait > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"GDELT rate guard: retry in about {int(wait) + 1} seconds."
+            )
+        _gdelt_last_request = now
+    try:
+        with httpx.Client(timeout=20.0, follow_redirects=False, headers={"User-Agent": USER_AGENT}) as client:
+            response = client.get(GDELT_API, params={
+                "query": query,
+                "mode": "ArtList",
+                "format": "json",
+                "maxrecords": max_records,
+                "timespan": "3m",
+                "sort": "DateDesc",
+            })
+        if response.status_code == 429:
+            raise HTTPException(status_code=503, detail="GDELT is rate-limiting requests. Try again later.")
+        if response.status_code >= 400:
+            raise HTTPException(status_code=502, detail=f"GDELT returned HTTP {response.status_code}.")
+        if len(response.content) > MAX_FEED_BYTES:
+            raise HTTPException(status_code=502, detail="GDELT response exceeded the size limit.")
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise HTTPException(status_code=502, detail="GDELT returned a non-JSON response.") from exc
+        return payload.get("articles", [])
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach the GDELT public search API.") from exc
+
+
 class RSSCollect(BaseModel):
     feed_url: str = Field(min_length=12, max_length=2048)
     max_items: int = Field(default=10, ge=1, le=20)
@@ -259,6 +303,69 @@ def collect_rss(case_id: str, payload: RSSCollect):
         "collected_at": stamp,
         "method": "RSS/Atom public feed; allowlisted domain; robots.txt respected; redirects disabled"
     }
+
+@app.post("/api/cases/{case_id}/search/public", dependencies=[Depends(require_token)])
+def search_public_sources(case_id: str, max_items: int = 25):
+    if max_items < 1 or max_items > 50:
+        raise HTTPException(status_code=422, detail="max_items must be between 1 and 50.")
+    with db() as conn:
+        case = conn.execute("SELECT subject FROM cases WHERE case_id=?", (case_id,)).fetchone()
+        if not case:
+            raise HTTPException(status_code=404, detail="Case not found")
+    subject = case["subject"]
+    if len(subject) < 3:
+        raise HTTPException(status_code=422, detail="Username must contain at least 3 characters for public search.")
+    query = f'"{subject}"'
+    articles = search_gdelt(query, max_items)
+    stamp = now_iso()
+    added = []
+    for article in articles[:max_items]:
+        title = str(article.get("title") or "").strip()[:500]
+        link = str(article.get("url") or "").strip()
+        domain = str(article.get("domain") or "").strip()[:255]
+        seen = str(article.get("seendate") or "").strip()[:40]
+        if not title or not link or urlparse(link).scheme != "https":
+            continue
+        value = title + (f"\\nSource domain: {domain}" if domain else "") + (f"\\nIndexed: {seen}" if seen else "")
+        with db() as conn:
+            duplicate = conn.execute(
+                "SELECT 1 FROM evidence WHERE case_id=? AND source_url=? AND field='public_news_mention'",
+                (case_id, link)
+            ).fetchone()
+            if duplicate:
+                continue
+            evidence_id = "EVD-" + uuid.uuid4().hex[:12].upper()
+            conn.execute("""INSERT INTO evidence
+                (evidence_id, case_id, claim_type, field, value, source_url, observed_at, confidence, notes)
+                VALUES (?, ?, 'fact', 'public_news_mention', ?, ?, ?, 35, ?)""",
+                (evidence_id, case_id, value, link, stamp,
+                 "Found by exact-phrase query in the GDELT public news index. This is a search hit only; it does not verify that the article concerns the account owner or that its claims are true."))
+        added.append({
+            "evidence_id": evidence_id,
+            "title": title,
+            "source_url": link,
+            "source_domain": domain,
+            "indexed_at": seen or None,
+        })
+    with db() as conn:
+        conn.execute("UPDATE cases SET updated_at=? WHERE case_id=?", (stamp, case_id))
+    return {
+        "case_id": case_id,
+        "query": query,
+        "provider": "GDELT DOC 2.0",
+        "window": "last 3 months",
+        "items_seen": len(articles[:max_items]),
+        "items_added": len(added),
+        "items": added,
+        "searched_at": stamp,
+        "limitations": [
+            "Searches public online news indexed by GDELT, not all websites or Instagram.",
+            "A username match may refer to a different person or context.",
+            "Review every source manually before treating a result as relevant."
+        ],
+        "attribution": "GDELT Project — https://www.gdeltproject.org/"
+    }
+
 
 @app.get("/api/health")
 def health():
