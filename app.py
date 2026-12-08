@@ -762,7 +762,8 @@ async def _execute_search_provider(name, runner, timeout=35):
         if asyncio.iscoroutinefunction(runner):
             rows = await asyncio.wait_for(runner(), timeout=timeout)
         else:
-            rows = await asyncio.wait_for(asyncio.to_thread(runner), timeout=timeout)
+            result = await asyncio.wait_for(asyncio.to_thread(runner), timeout=timeout)
+            rows = await asyncio.wait_for(result, timeout=timeout) if asyncio.iscoroutine(result) else result
         return name, rows, None
     except Exception as exc:
         return name, [], str(exc)[:220]
