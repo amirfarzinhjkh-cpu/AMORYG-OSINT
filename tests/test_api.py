@@ -11,10 +11,10 @@ AUTH = {"Authorization": "Bearer test-token"}
 
 def setup_function():
     api.DB_PATH = "/tmp/amoryg-osint-tests.db"
+    api.init_db()
     with api.db() as conn:
         conn.execute("DELETE FROM evidence")
         conn.execute("DELETE FROM cases")
-    api.init_db()
 
 def test_health_is_public():
     response = client.get("/api/health")
