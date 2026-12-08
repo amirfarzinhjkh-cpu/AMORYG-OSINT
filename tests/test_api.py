@@ -120,7 +120,9 @@ def test_quick_search_returns_partial_results_if_provider_fails(monkeypatch):
     monkeypatch.setattr(api, "search_github_users", lambda username, limit: (_ for _ in ()).throw(RuntimeError("upstream unavailable")))
     response = client.post("/api/search/public", json={"username": "sample_user"})
     assert response.status_code == 200
-    assert response.json()["provider_count"] == 4
+    assert response.json()["provider_count"] == 6
+    assert response.json()["successful_provider_count"] == 5
+    assert response.json()["failed_provider_count"] == 1
     assert response.json()["providers"][-1]["status"] == "unavailable"
 
 
@@ -144,6 +146,8 @@ def test_progress_stream_reports_completed_providers(monkeypatch):
     assert "event: complete" in response.text
     assert '"percent": 100' in response.text
     assert '"total": 13' in response.text
+    assert '"provider_count": 13' in response.text
+    assert '"successful_provider_count": 13' in response.text
 
 
 def test_new_public_adapters_normalize_only_public_profile_results(monkeypatch):
@@ -156,3 +160,43 @@ def test_new_public_adapters_normalize_only_public_profile_results(monkeypatch):
     stack = api.search_stackoverflow_users("sample_user", 10)
     assert gitlab[0]["url"] == "https://gitlab.com/sample_user"
     assert stack[0]["domain"] == "stackoverflow.com"
+
+
+def test_bing_web_mentions_discards_unrelated_results(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+        content = b"<rss/>"
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def get(self, *args, **kwargs): return FakeResponse()
+    class Entry(dict):
+        pass
+    class Feed:
+        entries = [
+            Entry(link="https://www.clever.com/", title="Clever company", description="Education technology"),
+            Entry(link="https://example.org/profile", title="Emmiss_seq profile", description="Public profile reference"),
+        ]
+    monkeypatch.setattr(api.httpx, "Client", FakeClient)
+    monkeypatch.setattr(api, "ensure_public_host", lambda host: None)
+    monkeypatch.setattr(api.feedparser, "parse", lambda content: Feed())
+    results = api.search_bing_web_mentions("Emmiss_seq", 10)
+    assert len(results) == 1
+    assert results[0]["url"] == "https://example.org/profile"
+
+
+def test_hikerapi_402_has_billing_specific_message(monkeypatch):
+    class FakeResponse:
+        status_code = 402
+        content = b"{}"
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def get(self, *args, **kwargs): return FakeResponse()
+    monkeypatch.setattr(api.httpx, "Client", FakeClient)
+    monkeypatch.setenv("HIKERAPI_TOKEN", "test-secret")
+    import pytest
+    with pytest.raises(RuntimeError, match="payment required"):
+        api.search_hikerapi_profile("sample_user", 5)
