@@ -23,7 +23,7 @@ from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.6.0"
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = os.getenv("DATABASE_PATH", "amoryg_osint.db")
 API_TOKEN = os.getenv("API_TOKEN", "")
@@ -395,40 +395,140 @@ class QuickSearchRequest(BaseModel):
         except ValueError as exc:
             raise ValueError(str(exc)) from exc
 
+def _public_json_get(host: str, url: str, params: dict):
+    ensure_public_host(host)
+    with httpx.Client(timeout=12.0, follow_redirects=False, headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json",
+    }) as client:
+        response = client.get(url, params=params)
+    if response.status_code >= 400:
+        raise RuntimeError(f"{host} returned HTTP {response.status_code}")
+    if len(response.content) > MAX_FEED_BYTES:
+        raise RuntimeError(f"{host} response exceeded size limit")
+    return response.json()
+
+
+def search_wikipedia(username: str, limit: int):
+    payload = _public_json_get("en.wikipedia.org", "https://en.wikipedia.org/w/api.php", {
+        "action": "query", "list": "search", "srsearch": f'"{username}"',
+        "format": "json", "utf8": 1, "srlimit": min(limit, 10),
+    })
+    items = []
+    for row in payload.get("query", {}).get("search", []):
+        page_id = row.get("pageid")
+        title = BeautifulSoup(str(row.get("title", "")), "html.parser").get_text(" ", strip=True)
+        if page_id and title:
+            items.append({
+                "title": title,
+                "url": f"https://en.wikipedia.org/?curid={int(page_id)}",
+                "domain": "en.wikipedia.org",
+                "indexed_at": None,
+                "provider": "Wikipedia",
+                "snippet": BeautifulSoup(str(row.get("snippet", "")), "html.parser").get_text(" ", strip=True)[:500],
+            })
+    return items
+
+
+def search_wikidata(username: str, limit: int):
+    payload = _public_json_get("www.wikidata.org", "https://www.wikidata.org/w/api.php", {
+        "action": "wbsearchentities", "search": username, "language": "en",
+        "format": "json", "limit": min(limit, 10),
+    })
+    items = []
+    for row in payload.get("search", []):
+        entity_id = str(row.get("id", ""))
+        if not re.fullmatch(r"Q[0-9]+", entity_id):
+            continue
+        items.append({
+            "title": str(row.get("label") or entity_id)[:500],
+            "url": f"https://www.wikidata.org/wiki/{entity_id}",
+            "domain": "wikidata.org",
+            "indexed_at": None,
+            "provider": "Wikidata",
+            "snippet": str(row.get("description") or "")[:500],
+        })
+    return items
+
+
+def search_github_users(username: str, limit: int):
+    payload = _public_json_get("api.github.com", "https://api.github.com/search/users", {
+        "q": f"{username} in:login", "per_page": min(limit, 10),
+    })
+    items = []
+    for row in payload.get("items", []):
+        login = str(row.get("login") or "")
+        profile_url = str(row.get("html_url") or "")
+        if login and urlparse(profile_url).scheme == "https" and urlparse(profile_url).hostname == "github.com":
+            items.append({
+                "title": f"GitHub profile: {login}",
+                "url": profile_url,
+                "domain": "github.com",
+                "indexed_at": None,
+                "provider": "GitHub",
+                "snippet": "Public GitHub account search result; handle similarity does not establish common identity.",
+            })
+    return items
+
+
+def search_public_multi(username: str, limit: int):
+    providers = [
+        ("GDELT", lambda: [{
+            "title": str(a.get("title") or "")[:500],
+            "url": str(a.get("url") or ""),
+            "domain": str(a.get("domain") or "")[:255],
+            "indexed_at": str(a.get("seendate") or "")[:40] or None,
+            "provider": "GDELT",
+            "snippet": "",
+        } for a in search_gdelt(f'"{username}"', limit)]),
+        ("Wikipedia", lambda: search_wikipedia(username, limit)),
+        ("Wikidata", lambda: search_wikidata(username, limit)),
+        ("GitHub", lambda: search_github_users(username, limit)),
+    ]
+    results, statuses, seen = [], [], set()
+    for name, run in providers:
+        try:
+            rows = run()
+            added = 0
+            for row in rows[:limit]:
+                url = str(row.get("url") or "").strip()
+                title = str(row.get("title") or "").strip()
+                parsed = urlparse(url)
+                if not title or parsed.scheme != "https" or not parsed.hostname:
+                    continue
+                key = url.lower().split("#", 1)[0]
+                if key in seen:
+                    continue
+                seen.add(key)
+                results.append({**row, "status": "unreviewed_match"})
+                added += 1
+            statuses.append({"provider": name, "status": "ok", "items": added})
+        except Exception as exc:
+            # Partial results are useful; do not let one upstream failure hide the others.
+            statuses.append({"provider": name, "status": "unavailable", "items": 0,
+                             "reason": str(exc)[:240]})
+    results.sort(key=lambda x: (x.get("provider") != "GDELT", x.get("title", "").lower()))
+    return results[:limit * len(providers)], statuses
+
+
 @app.post("/api/search/public")
 def quick_public_search(payload: QuickSearchRequest):
-    """Unauthenticated, stateless public-news search for the same-origin UI.
-
-    This route exposes no API token and stores no case data. GDELT's shared
-    process-wide cooldown limits request frequency. Results are unreviewed hits.
-    """
-    query = f'"{payload.username}"'
-    articles = search_gdelt(query, payload.max_items)
-    results = []
-    seen_urls = set()
-    for article in articles[:payload.max_items]:
-        title = str(article.get("title") or "").strip()[:500]
-        url = str(article.get("url") or "").strip()
-        if not title or not url or urlparse(url).scheme != "https" or url in seen_urls:
-            continue
-        seen_urls.add(url)
-        results.append({
-            "title": title,
-            "url": url,
-            "domain": str(article.get("domain") or "")[:255],
-            "indexed_at": str(article.get("seendate") or "")[:40] or None,
-            "status": "unreviewed_match",
-        })
+    """Stateless search across selected public indexes and public profile APIs."""
+    results, providers = search_public_multi(payload.username, payload.max_items)
     return {
         "username": payload.username,
-        "provider": "GDELT DOC 2.0",
         "searched_at": now_iso(),
-        "items_seen": len(articles[:payload.max_items]),
+        "provider_count": sum(p["status"] == "ok" for p in providers),
+        "providers": providers,
         "items_found": len(results),
         "results": results,
-        "notice": "نتیجه فقط تطبیق عبارت در نمایه خبرهای عمومی است؛ هویت صاحب حساب یا ارتباط مطلب با او را اثبات نمی‌کند.",
-        "coverage": "خبرهای عمومی نمایه‌شده در GDELT طی سه ماه اخیر؛ نه کل وب و نه محتوای اینستاگرام.",
-        "attribution": "https://www.gdeltproject.org/"
+        "notice": "این نتایج تطبیق متنی/نمایه‌ای هستند؛ هویت، مالکیت حساب یا ارتباط نتیجه با شخص را اثبات نمی‌کنند.",
+        "coverage": "GDELT news index (3 months), Wikipedia, Wikidata and public GitHub user search. Not the entire web and not Instagram private or profile content.",
+        "attribution": [
+            "https://www.gdeltproject.org/",
+            "https://www.mediawiki.org/wiki/API",
+            "https://docs.github.com/en/rest/search/search"
+        ]
     }
 
 @app.get("/api/health")
