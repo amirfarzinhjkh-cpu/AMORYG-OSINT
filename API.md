@@ -48,3 +48,28 @@ uvicorn app:app --reload
 ```
 
 Open `/docs` for the interactive API reference. Never expose a development server publicly without authentication and appropriate access controls.
+
+
+## Public RSS/Atom collection (Alpha 0.3)
+
+The API can automatically collect items from an RSS/Atom feed that belongs to a domain listed in `PUBLIC_SOURCE_DOMAINS`.
+
+Endpoint: `POST /api/cases/{case_id}/collect/rss`
+
+Request:
+```json
+{
+  "feed_url": "https://news.google.com/rss/search?q=example&hl=en-US&gl=US&ceid=US:en",
+  "max_items": 10
+}
+```
+
+The collector:
+- Requires bearer-token authentication and an existing case.
+- Allows only HTTPS URLs on the explicit `PUBLIC_SOURCE_DOMAINS` allowlist.
+- Rejects private/reserved IP addresses, blocks redirects, and caps responses at 2 MB.
+- Checks the feed URL against the host's robots.txt before collection.
+- Reads at most 20 RSS/Atom items per request and de-duplicates item URLs per case.
+- Stores the article title and summary with the public item URL and collection timestamp.
+
+This is public-web feed collection, not Instagram scraping. A username is used as a search term only if an operator builds a feed URL containing it; results may be unrelated and must be reviewed. The collector confirms what a feed published, not the truth of the underlying article. Free Render instances use ephemeral local storage, so SQLite data may be lost on restart or redeploy; use persistent storage or managed Postgres before relying on long-term records.
