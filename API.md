@@ -1,41 +1,61 @@
-# AMORYG OSINT API — Alpha 0.2
+# AMORYG OSINT API — Alpha 0.4
 
-This backend manages research cases and evidence records. It does **not** collect Instagram data, crawl profiles, or access private activity.
+The backend supports case management, evidence tracking, public RSS/Atom feeds, and public news-index search through GDELT DOC 2.0. It does **not** scrape Instagram or access private activity.
 
 ## Deploy
 
-1. Import this repository into Render using `render.yaml`.
-2. Set `CORS_ORIGINS` to the exact HTTPS origin of the frontend. Do not use `*` for a credentialed or private workspace.
-3. Keep the generated `API_TOKEN` secret. Do not commit it or paste it into public issues.
-4. The SQLite database is stored on the mounted persistent disk.
+1. Deploy with the repository's `render.yaml`.
+2. Keep the generated `API_TOKEN` secret.
+3. `CORS_ORIGINS` should be set to the exact HTTPS frontend origin when the UI is connected.
+4. The free Render service uses ephemeral SQLite storage; cases may disappear after restart or redeploy.
 
 ## Authentication
 
-All case and evidence endpoints require `Authorization: Bearer YOUR_API_TOKEN`. `/api/health` is public and returns service status only.
+All case, evidence, RSS, and public-search endpoints require `Authorization: Bearer YOUR_API_TOKEN`. `GET /api/health` is public.
 
 ## Endpoints
 
-- `GET /api/health` — health check.
+- `GET /api/health` — service health and version.
 - `POST /api/cases` — create a case. JSON: `{ "subject": "public_username" }`.
 - `GET /api/cases/{case_id}` — read a case and its evidence.
-- `POST /api/cases/{case_id}/evidence` — add an evidence record.
+- `POST /api/cases/{case_id}/evidence` — add a reviewed evidence record.
+- `POST /api/cases/{case_id}/search/public?max_items=25` — search the exact username phrase in GDELT's public news index (last 3 months).
+- `POST /api/cases/{case_id}/collect/rss` — collect a manually supplied public RSS/Atom feed on an allowlisted domain.
 - `DELETE /api/cases/{case_id}` — delete a case and its evidence.
 
-Evidence JSON example:
+## Automatic public news search
+
+Create a case, then call:
+
+```http
+POST /api/cases/CASE_ID/search/public?max_items=25
+Authorization: Bearer YOUR_API_TOKEN
+```
+
+The service searches the exact username phrase using GDELT DOC 2.0, stores matching article titles, URLs, source domains and indexed dates, and de-duplicates URLs per case. The endpoint makes one search request and observes a five-second minimum interval between GDELT requests. GDELT may throttle requests; a rate-limit response is reported rather than bypassed.
+
+GDELT indexes public online news, not the entire web and not Instagram. A matching username is not proof that an article concerns the account owner. Results must be manually reviewed. Search coverage is limited to GDELT's rolling three-month article index.
+
+Attribution: GDELT Project — https://www.gdeltproject.org/
+
+## RSS/Atom collection
+
+Request:
 
 ```json
 {
-  "claim_type": "fact",
-  "field": "public_bio",
-  "value": "Text visibly present on a public profile",
-  "source_url": "https://example.org/public-source",
-  "observed_at": "2026-12-08T12:00:00Z",
-  "confidence": 90,
-  "notes": "Directly observed; source retained for review."
+  "feed_url": "https://feeds.bbci.co.uk/news/rss.xml",
+  "max_items": 10
 }
 ```
 
-`claim_type` must be `fact`, `inference`, or `unknown`. Confidence is a documented assessment, not proof. Source URLs must use HTTPS. Do not enter private, sensitive, unlawfully obtained, or identifying information unrelated to a legitimate public-interest purpose.
+The collector requires bearer authentication and an existing case. It permits HTTPS only on `PUBLIC_SOURCE_DOMAINS`, rejects private/reserved IP addresses, blocks redirects, caps responses at 2 MB, checks robots.txt, and de-duplicates item URLs. Do not use a feed unless its provider permits the intended access.
+
+## Evidence interpretation
+
+Each record distinguishes `fact`, `inference`, and `unknown`. A public index hit proves only that the index returned a result; it does not prove identity, ownership, or the truth of an article's claims. Confidence is a review estimate, not proof.
+
+Never use this tool to collect private, sensitive, unlawfully obtained, or unrelated identifying information. Do not attempt to bypass access controls.
 
 ## Local run
 
@@ -47,29 +67,4 @@ export API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(48))'
 uvicorn app:app --reload
 ```
 
-Open `/docs` for the interactive API reference. Never expose a development server publicly without authentication and appropriate access controls.
-
-
-## Public RSS/Atom collection (Alpha 0.3)
-
-The API can automatically collect items from an RSS/Atom feed that belongs to a domain listed in `PUBLIC_SOURCE_DOMAINS`.
-
-Endpoint: `POST /api/cases/{case_id}/collect/rss`
-
-Request:
-```json
-{
-  "feed_url": "https://news.google.com/rss/search?q=example&hl=en-US&gl=US&ceid=US:en",
-  "max_items": 10
-}
-```
-
-The collector:
-- Requires bearer-token authentication and an existing case.
-- Allows only HTTPS URLs on the explicit `PUBLIC_SOURCE_DOMAINS` allowlist.
-- Rejects private/reserved IP addresses, blocks redirects, and caps responses at 2 MB.
-- Checks the feed URL against the host's robots.txt before collection (a missing robots.txt is treated as no published restriction; other retrieval errors fail closed).
-- Reads at most 20 RSS/Atom items per request and de-duplicates item URLs per case.
-- Stores the article title and summary with the public item URL and collection timestamp.
-
-This is public-web feed collection, not Instagram scraping. A username is used as a search term only if an operator builds a feed URL containing it; results may be unrelated and must be reviewed. The collector confirms what a feed published, not the truth of the underlying article. Free Render instances use ephemeral local storage, so SQLite data may be lost on restart or redeploy; use persistent storage or managed Postgres before relying on long-term records.
+Open `/docs` for the interactive API reference.
