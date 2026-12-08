@@ -1,6 +1,9 @@
 import os
 import re
 import time
+import asyncio
+import logging
+from functools import lru_cache
 import threading
 import json
 import socket
@@ -18,12 +21,12 @@ from urllib.parse import urlparse
 from contextlib import contextmanager
 
 from fastapi import FastAPI, Header, HTTPException, Depends, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-APP_VERSION = "0.7.0"
+APP_VERSION = "0.8.0"
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = os.getenv("DATABASE_PATH", "amoryg_osint.db")
 API_TOKEN = os.getenv("API_TOKEN", "")
@@ -540,6 +543,316 @@ def search_bing_instagram_profiles(username: str, limit: int):
         if len(items) >= limit:
             break
     return items
+
+
+def search_bing_web_mentions(username: str, limit: int):
+    """Broad public web index search; returns leads, not identity matches."""
+    ensure_public_host("www.bing.com")
+    with httpx.Client(timeout=15.0, follow_redirects=False, headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "application/rss+xml, application/xml, text/xml",
+    }) as client:
+        response = client.get("https://www.bing.com/search", params={
+            "format": "rss", "q": f'"{username}"',
+        })
+    if response.status_code >= 400:
+        raise RuntimeError(f"Bing web search returned HTTP {response.status_code}")
+    if len(response.content) > MAX_FEED_BYTES:
+        raise RuntimeError("Bing web search response exceeded size limit")
+    feed = feedparser.parse(response.content)
+    items, seen = [], set()
+    for entry in feed.entries[:min(limit, 15)]:
+        url = str(entry.get("link") or "").strip()
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or not parsed.hostname:
+            continue
+        key = url.split("#", 1)[0].lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        items.append({
+            "title": BeautifulSoup(str(entry.get("title") or ""), "html.parser").get_text(" ", strip=True)[:300],
+            "url": url,
+            "domain": parsed.hostname,
+            "indexed_at": None,
+            "provider": "Bing Web Search",
+            "snippet": BeautifulSoup(str(entry.get("description") or ""), "html.parser").get_text(" ", strip=True)[:500],
+        })
+    return items
+
+
+def search_gitlab_users(username: str, limit: int):
+    payload = _public_json_get("gitlab.com", "https://gitlab.com/api/v4/users", {
+        "username": username, "per_page": min(limit, 10),
+    })
+    items = []
+    for row in payload if isinstance(payload, list) else []:
+        login = str(row.get("username") or "")
+        url = str(row.get("web_url") or "")
+        parsed = urlparse(url)
+        if login.lower() == username.lower() and parsed.scheme == "https" and parsed.hostname == "gitlab.com":
+            items.append({
+                "title": f"GitLab profile: {login}", "url": url, "domain": "gitlab.com",
+                "indexed_at": None, "provider": "GitLab",
+                "snippet": "Exact username returned by GitLab's public users API; identity linkage is unverified.",
+            })
+    return items
+
+
+def search_stackoverflow_users(username: str, limit: int):
+    payload = _public_json_get("api.stackexchange.com", "https://api.stackexchange.com/2.3/users", {
+        "inname": username, "site": "stackoverflow", "pagesize": min(limit, 10),
+        "order": "desc", "sort": "reputation",
+    })
+    items = []
+    for row in payload.get("items", []):
+        display = str(row.get("display_name") or "")
+        url = str(row.get("link") or "")
+        parsed = urlparse(url)
+        if display and parsed.scheme == "https" and parsed.hostname == "stackoverflow.com":
+            items.append({
+                "title": f"Stack Overflow profile: {display}", "url": url,
+                "domain": "stackoverflow.com", "indexed_at": None,
+                "provider": "Stack Exchange API",
+                "snippet": "Public Stack Overflow profile search result; display-name similarity is not identity proof.",
+            })
+    return items
+
+
+def search_bluesky_actors(username: str, limit: int):
+    payload = _public_json_get("public.api.bsky.app",
+        "https://public.api.bsky.app/xrpc/app.bsky.actor.searchActors", {
+            "q": username, "limit": min(limit, 10),
+        })
+    items = []
+    for row in payload.get("actors", []):
+        handle = str(row.get("handle") or "")
+        did = str(row.get("did") or "")
+        if handle and re.fullmatch(r"[a-zA-Z0-9.-]+", handle):
+            items.append({
+                "title": f"Bluesky profile: @{handle}",
+                "url": f"https://bsky.app/profile/{handle}",
+                "domain": "bsky.app", "indexed_at": None,
+                "provider": "Bluesky public API",
+                "snippet": str(row.get("description") or "Public actor search result; identity linkage is unverified.")[:500],
+            })
+    return items
+
+
+def search_reddit_profile(username: str, limit: int):
+    ensure_public_host("www.reddit.com")
+    with httpx.Client(timeout=12.0, follow_redirects=False, headers={
+        "User-Agent": "AMORYG-OSINT/0.8 (public profile lookup)",
+        "Accept": "application/json",
+    }) as client:
+        response = client.get(f"https://www.reddit.com/user/{username}/about.json")
+    if response.status_code == 404:
+        return []
+    if response.status_code in {403, 429}:
+        raise RuntimeError(f"Reddit public endpoint returned HTTP {response.status_code}")
+    if response.status_code >= 400:
+        raise RuntimeError(f"Reddit returned HTTP {response.status_code}")
+    if len(response.content) > MAX_FEED_BYTES:
+        raise RuntimeError("Reddit response exceeded size limit")
+    payload = response.json().get("data", {})
+    actual = str(payload.get("name") or "")
+    if actual.lower() != username.lower():
+        return []
+    return [{
+        "title": f"Reddit profile: u/{actual}",
+        "url": f"https://www.reddit.com/user/{actual}/",
+        "domain": "reddit.com", "indexed_at": None,
+        "provider": "Reddit public profile endpoint",
+        "snippet": "Public profile endpoint returned a matching username; no private messages or restricted content are accessed.",
+    }]
+
+
+@lru_cache(maxsize=1)
+def _load_sherlock_sites():
+    from sherlock_project.sites import SitesInformation
+    sites = SitesInformation()
+    sites.remove_nsfw_sites()
+    return sites
+
+
+def search_sherlock_accounts(username: str, limit: int):
+    """Use Sherlock's maintained public-site definitions; no proxies or bypass modes."""
+    from sherlock_project.sherlock import sherlock
+    from sherlock_project.notify import QueryNotify
+    all_sites = _load_sherlock_sites().sites
+    preferred = (
+        "instagram", "tiktok", "reddit", "pinterest", "tumblr", "soundcloud",
+        "medium", "github", "gitlab", "twitch", "youtube", "steam",
+        "deviantart", "behance", "dribbble", "flickr", "mastodon", "bluesky",
+        "threads", "vk", "telegram", "snapchat", "keybase", "about.me",
+    )
+    selected = {}
+    for key, site in all_sites.items():
+        low = key.lower()
+        if any(term in low for term in preferred):
+            selected[key] = site.information
+    selected = dict(list(selected.items())[:min(limit, 24)])
+    if not selected:
+        raise RuntimeError("Sherlock site manifest did not contain the curated site set")
+    class QuietNotify(QueryNotify):
+        def start(self, message=None):
+            return None
+        def update(self, result):
+            return None
+        def finish(self, message=None):
+            return None
+    results = sherlock(username, selected, QuietNotify(), timeout=7)
+    items = []
+    for site_name, row in results.items():
+        status = row.get("status")
+        if getattr(status, "value", str(status)).lower() != "claimed":
+            continue
+        url = str(row.get("url_user") or "")
+        parsed = urlparse(url)
+        if parsed.scheme == "https" and parsed.hostname:
+            items.append({
+                "title": f"{site_name} profile: @{username}",
+                "url": url, "domain": parsed.hostname,
+                "indexed_at": None, "provider": "Sherlock",
+                "snippet": "Sherlock public-site username check reported a possible match. Verify manually; false positives and site blocks are possible.",
+            })
+    return items
+
+
+async def search_maigret_accounts(username: str, limit: int):
+    """Maigret check with conservative limits and profile parsing disabled."""
+    from maigret import search as maigret_search
+    from maigret.sites import MaigretDatabase
+    database = MaigretDatabase().load_from_path("maigret/resources/data.json")
+    sites = database.ranked_sites_dict(
+        top=min(80, max(30, limit * 3)),
+        excluded_tags=["nsfw", "dating"],
+    )
+    found = await maigret_search(
+        username=username,
+        site_dict=sites,
+        logger=logging.getLogger("maigret"),
+        timeout=7,
+        is_parsing_enabled=False,
+        max_connections=8,
+        retries=0,
+        no_progressbar=True,
+    )
+    items = []
+    for site_name, row in found.items():
+        status = row.get("status")
+        try:
+            is_found = status.is_found()
+        except Exception:
+            is_found = False
+        url = str(row.get("url_user") or "")
+        parsed = urlparse(url)
+        if is_found and parsed.scheme == "https" and parsed.hostname:
+            items.append({
+                "title": f"{site_name} profile: @{username}",
+                "url": url, "domain": parsed.hostname,
+                "indexed_at": None, "provider": "Maigret",
+                "snippet": "Maigret public-site username check reported a possible match. Profile parsing is disabled; verify manually.",
+            })
+    return items
+
+
+async def _execute_search_provider(name, runner, timeout=35):
+    try:
+        if asyncio.iscoroutinefunction(runner):
+            rows = await asyncio.wait_for(runner(), timeout=timeout)
+        else:
+            rows = await asyncio.wait_for(asyncio.to_thread(runner), timeout=timeout)
+        return name, rows, None
+    except Exception as exc:
+        return name, [], str(exc)[:220]
+
+
+def _sse(event_name: str, payload: dict):
+    return "event: " + event_name + "\ndata: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+
+
+@app.post("/api/search/progress")
+async def quick_public_search_progress(payload: QuickSearchRequest, request: Request):
+    """Stream real provider completion events; progress counts completed providers."""
+    client_key = request.client.host if request.client else "unknown"
+    enforce_quick_search_limit(client_key)
+
+    async def event_stream():
+        providers = [
+            ("Instagram profile index · Bing", lambda: search_bing_instagram_profiles(payload.username, payload.max_items)),
+            ("Bing general web", lambda: search_bing_web_mentions(payload.username, payload.max_items)),
+            ("GDELT news", lambda: [{
+                "title": str(a.get("title") or "")[:500], "url": str(a.get("url") or ""),
+                "domain": str(a.get("domain") or "")[:255],
+                "indexed_at": str(a.get("seendate") or "")[:40] or None,
+                "provider": "GDELT", "snippet": "",
+            } for a in search_gdelt(f'"{payload.username}"', payload.max_items)]),
+            ("Wikipedia", lambda: search_wikipedia(payload.username, payload.max_items)),
+            ("Wikidata", lambda: search_wikidata(payload.username, payload.max_items)),
+            ("GitHub", lambda: search_github_users(payload.username, payload.max_items)),
+            ("GitLab", lambda: search_gitlab_users(payload.username, payload.max_items)),
+            ("Stack Overflow", lambda: search_stackoverflow_users(payload.username, payload.max_items)),
+            ("Bluesky", lambda: search_bluesky_actors(payload.username, payload.max_items)),
+            ("Reddit", lambda: search_reddit_profile(payload.username, payload.max_items)),
+            ("Sherlock · GitHub project", lambda: search_sherlock_accounts(payload.username, 24)),
+            ("Maigret · GitHub project", lambda: search_maigret_accounts(payload.username, payload.max_items)),
+        ]
+        total = len(providers)
+        completed = 0
+        all_results, all_statuses, seen = [], [], set()
+        yield _sse("progress", {
+            "username": payload.username, "completed": 0, "total": total,
+            "percent": 0, "providers": [], "results": [],
+            "message": "جست‌وجو در منابع عمومی آغاز شد",
+        })
+        tasks = [
+            asyncio.create_task(_execute_search_provider(name, runner, 45 if "Maigret" in name else 30))
+            for name, runner in providers
+        ]
+        for task in asyncio.as_completed(tasks):
+            name, rows, error = await task
+            completed += 1
+            added = 0
+            if not error:
+                for row in rows[:payload.max_items]:
+                    url = str(row.get("url") or "").strip()
+                    title = str(row.get("title") or "").strip()
+                    parsed = urlparse(url)
+                    if not title or parsed.scheme != "https" or not parsed.hostname:
+                        continue
+                    key = url.lower().split("#", 1)[0]
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    all_results.append({**row, "status": "unreviewed_match"})
+                    added += 1
+            status = {
+                "provider": name, "status": "unavailable" if error else "ok",
+                "items": added,
+            }
+            if error:
+                status["reason"] = error
+            all_statuses.append(status)
+            yield _sse("progress", {
+                "username": payload.username, "completed": completed, "total": total,
+                "percent": round(completed * 100 / total), "providers": all_statuses,
+                "results": all_results, "last_provider": name,
+                "message": f"{name}: {'ناموفق/در دسترس نیست' if error else str(added) + ' نتیجه جدید'}",
+            })
+        yield _sse("complete", {
+            "username": payload.username, "searched_at": now_iso(),
+            "provider_count": sum(p["status"] == "ok" for p in all_statuses),
+            "providers": all_statuses, "items_found": len(all_results),
+            "results": all_results,
+            "notice": "نتایج تطبیق عمومی هستند؛ هویت یا ارتباط حساب‌ها با یک شخص اثبات نمی‌شود.",
+            "coverage": "Bing, GDELT, Wikipedia, Wikidata, GitHub, GitLab, Stack Overflow, Bluesky, Reddit, Sherlock and Maigret. Private content is not accessed.",
+        })
+
+    return StreamingResponse(
+        event_stream(), media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 def search_public_multi(username: str, limit: int):
     providers = [
