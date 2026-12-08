@@ -19,7 +19,7 @@ def setup_function():
 def test_health_is_public():
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json()["version"] == "0.9.0"
+    assert response.json()["version"] == "0.9.1"
 
 def test_frontend_is_served_by_api():
     page = client.get("/")
