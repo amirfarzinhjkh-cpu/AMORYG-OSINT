@@ -4,7 +4,7 @@ A privacy-conscious public-source research workspace with a case/evidence API.
 
 ## Current release
 
-**Alpha 0.6 — multi-source public search UI plus case/evidence and RSS/Atom collection.**
+**Alpha 0.7 — indexed Instagram profile discovery plus multi-source public search, case/evidence and RSS/Atom collection.**
 
 The repository now contains:
 - A Persian RTL browser UI served by FastAPI, with same-origin search and JSON export.
