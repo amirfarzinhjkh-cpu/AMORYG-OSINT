@@ -999,6 +999,7 @@ def quick_public_search(payload: QuickSearchRequest, request: Request):
         "provider_count": len(providers),
         "successful_provider_count": sum(p["status"] == "ok" for p in providers),
         "failed_provider_count": sum(p["status"] != "ok" for p in providers),
+        "providers": providers,
         "items_found": len(results),
         "results": results,
         "notice": "این نتایج تطبیق متنی/نمایه‌ای هستند؛ هویت، مالکیت حساب یا ارتباط نتیجه با شخص را اثبات نمی‌کنند.",
