@@ -19,7 +19,7 @@ def setup_function():
 def test_health_is_public():
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json()["version"] == "0.8.0"
+    assert response.json()["version"] == "0.9.0"
 
 def test_frontend_is_served_by_api():
     page = client.get("/")
@@ -84,6 +84,7 @@ def test_public_search_saves_gdelt_hits(monkeypatch):
 
 def test_quick_search_aggregates_public_providers(monkeypatch):
     monkeypatch.setattr(api, "search_bing_instagram_profiles", lambda username, limit: [])
+    monkeypatch.setattr(api, "search_hikerapi_profile", lambda username, limit: [])
     monkeypatch.setattr(api, "search_gdelt", lambda query, max_records=25: [{
         "title": "Public headline", "url": "https://news.example.org/story",
         "domain": "news.example.org", "seendate": "20261208120000",
@@ -104,7 +105,7 @@ def test_quick_search_aggregates_public_providers(monkeypatch):
     assert response.status_code == 200
     payload = response.json()
     assert payload["items_found"] == 4
-    assert payload["provider_count"] == 5
+    assert payload["provider_count"] == 6
     assert {x["provider"] for x in payload["results"]} == {"GDELT", "Wikipedia", "Wikidata", "GitHub"}
     assert all(x["status"] == "unreviewed_match" for x in payload["results"])
     bad = client.post("/api/search/public", json={"username": "bad username"})
@@ -127,7 +128,7 @@ def test_quick_search_returns_partial_results_if_provider_fails(monkeypatch):
 def test_progress_stream_reports_completed_providers(monkeypatch):
     empty = lambda *args, **kwargs: []
     for name in [
-        "search_bing_instagram_profiles", "search_bing_web_mentions",
+        "search_bing_instagram_profiles", "search_hikerapi_profile", "search_bing_web_mentions",
         "search_gdelt", "search_wikipedia", "search_wikidata",
         "search_github_users", "search_gitlab_users",
         "search_stackoverflow_users", "search_bluesky_actors",
@@ -142,7 +143,7 @@ def test_progress_stream_reports_completed_providers(monkeypatch):
     assert "event: progress" in response.text
     assert "event: complete" in response.text
     assert '"percent": 100' in response.text
-    assert '"total": 12' in response.text
+    assert '"total": 13' in response.text
 
 
 def test_new_public_adapters_normalize_only_public_profile_results(monkeypatch):
