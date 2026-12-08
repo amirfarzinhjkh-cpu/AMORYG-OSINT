@@ -114,6 +114,7 @@ def test_quick_search_aggregates_public_providers(monkeypatch):
 
 def test_quick_search_returns_partial_results_if_provider_fails(monkeypatch):
     monkeypatch.setattr(api, "search_bing_instagram_profiles", lambda username, limit: [])
+    monkeypatch.setattr(api, "search_hikerapi_profile", lambda username, limit: [])
     monkeypatch.setattr(api, "search_gdelt", lambda query, max_records=25: [])
     monkeypatch.setattr(api, "search_wikipedia", lambda username, limit: [])
     monkeypatch.setattr(api, "search_wikidata", lambda username, limit: [])
