@@ -15,26 +15,26 @@
   <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
   <header class="topbar">
     <a class="brand" href="/" aria-label="AMORYG OSINT home"><span class="brand-mark">A<span>/</span></span><span>AMORYG <small>OSINT WORKSPACE</small></span></a>
-    <div class="top-meta"><span class="status-dot"></span><span>PUBLIC WEB INDEXES</span><span class="version">ALPHA 0.6</span></div>
+    <div class="top-meta"><span class="status-dot"></span><span>PUBLIC WEB INDEXES</span><span class="version">ALPHA 0.7</span></div>
   </header>
   <main class="shell">
     <section class="intro">
       <div class="eyebrow"><span class="eyebrow-line"></span> OPEN SOURCE INTELLIGENCE / 001</div>
       <h1>ردیابیِ <em>شواهد</em>، نه حدس‌ها.</h1>
-      <p>یک شناسه یا عبارت عمومی وارد کن تا در چند نمایه عمومی وب جست‌وجو شود. این نسخه مستقیماً حساب‌های اینستاگرام را جست‌وجو یا تأیید نمی‌کند.</p>
+      <p>یک شناسه یا عبارت عمومی وارد کن تا در چند نمایه عمومی وب جست‌وجو شود. این نسخه لینک پروفایل‌های اینستاگرامی را که در موتور جست‌وجوی عمومی نمایه شده‌اند هم به‌عنوان نتیجه احتمالی پیدا می‌کند؛ خصوصی‌بودن یا مالکیت حساب را تأیید نمی‌کند.</p>
     </section>
     <section class="workspace">
-      <div class="section-head"><div><span class="kicker">01 / PUBLIC SEARCH</span><h2>جست‌وجو در نمایه‌های عمومی وب</h2></div><span class="lock-label"><span>●</span> PUBLIC DATA ONLY</span></div>
+      <div class="section-head"><div><span class="kicker">01 / PUBLIC SEARCH</span><h2>جست‌وجوی پروفایل‌های نمایه‌شده و وب عمومی</h2></div><span class="lock-label"><span>●</span> PUBLIC DATA ONLY</span></div>
       <form id="case-form" class="search-panel">
         <label for="username">شناسه یا عبارت مورد جست‌وجو</label>
         <div class="search-row">
           <div class="input-wrap"><span class="at">@</span><input id="username" name="username" maxlength="80" autocomplete="off" placeholder="شناسه را وارد کن…" required></div>
           <button id="search-btn" type="submit"><span>شروع جست‌وجو</span><b>←</b></button>
         </div>
-        <div class="form-foot"><span>GDELT · Wikipedia · Wikidata · GitHub</span><span>بدون ورود به حساب کاربری</span></div>
+        <div class="form-foot"><span>Bing Instagram Index · GDELT · Wikipedia · Wikidata · GitHub</span><span>بدون ورود به حساب کاربری</span></div>
       </form>
     </section>
-    <section class="notice" role="note"><span class="notice-icon">i</span><div><strong>محدوده واقعی این نسخه</strong><p>این نسخه در نمایه خبرهای GDELT، ویکی‌پدیا، ویکی‌دیتا و جست‌وجوی حساب‌های عمومی GitHub جست‌وجو می‌کند. جست‌وجوی مستقیم پروفایل اینستاگرام، تأیید زنده عمومی‌بودن حساب یا استخراج محتوای پروفایل در آن پیاده‌سازی نشده است. نبود نتیجه به معنی نبودن حساب یا اطلاعات در وب نیست.</p></div></section>
+    <section class="notice" role="note"><span class="notice-icon">i</span><div><strong>محدوده واقعی این نسخه</strong><p>این نسخه علاوه بر GDELT، ویکی‌پدیا، ویکی‌دیتا و GitHub، در نتایج نمایه‌شده Bing نیز لینک‌های پروفایل اینستاگرام را جست‌وجو می‌کند؛ بنابراین ممکن است لینک حساب خصوصیِ نمایه‌شده هم پیدا شود. این نتیجه فقط یک نامزد است: وجود فعلی حساب و خصوصی یا عمومی بودن آن تأیید نمی‌شود. حساب‌های نمایه‌نشده ممکن است پیدا نشوند و هیچ محتوای خصوصی استخراج نمی‌شود.</p></div></section>
     <section id="report" class="report hidden" aria-live="polite">
       <div class="section-head"><div><span class="kicker">02 / SEARCH RESULTS</span><h2>نتایج جست‌وجو</h2></div><span id="result-state" class="demo-tag">READY</span></div>
       <div class="case-strip">
@@ -43,7 +43,7 @@
         <div><small>SEARCHED AT</small><strong id="created-at">—</strong></div>
       </div>
       <div id="metrics" class="metrics">
-        <article class="metric"><span>منابع</span><strong>۴</strong><small>نمایه عمومی وب</small></article>
+        <article class="metric"><span>منابع</span><strong>۵</strong><small>نمایه عمومی وب</small></article>
         <article class="metric"><span>نتایج</span><strong id="metric-results">۰</strong><small>تطبیق متنی</small></article>
         <article class="metric"><span>وضعیت</span><strong>نیازمند</strong><small>بازبینی انسانی</small></article>
       </div>
@@ -55,8 +55,8 @@
       <div class="section-head"><div><span class="kicker">03 / BUILD STATUS</span><h2>وضعیت قابلیت‌ها</h2></div><span class="progress-label">ALPHA 0.6</span></div>
       <div class="phase-list">
         <div class="phase done"><span class="phase-number">01</span><div><strong>رابط متصل به بک‌اند</strong><small>جست‌وجوی واقعی از پنل، بدون افشای کلید API</small></div><span class="phase-state">READY</span></div>
-        <div class="phase done"><span class="phase-number">02</span><div><strong>چهار منبع عمومی وب</strong><small>GDELT، Wikipedia، Wikidata و GitHub</small></div><span class="phase-state">READY</span></div>
-        <div class="phase active"><span class="phase-number">03</span><div><strong>اتصال به منابع مجاز مرتبط با پروفایل عمومی</strong><small>بررسی راهکار رسمی و مجاز؛ بدون دورزدن محدودیت‌های اینستاگرام</small></div><span class="phase-state">NEXT</span></div>
+        <div class="phase done"><span class="phase-number">02</span><div><strong>پنج منبع عمومی وب</strong><small>Bing، GDELT، Wikipedia، Wikidata و GitHub</small></div><span class="phase-state">READY</span></div>
+        <div class="phase active"><span class="phase-number">03</span><div><strong>یافتن لینک پروفایل‌های اینستاگرامِ نمایه‌شده</strong><small>جست‌وجوی موتور عمومی؛ بدون ورود یا دسترسی به محتوای خصوصی</small></div><span class="phase-state">NEXT</span></div>
         <div class="phase"><span class="phase-number">04</span><div><strong>تحلیل و گزارش شواهد</strong><small>تفکیک واقعیت، استنباط و داده ناموجود</small></div><span class="phase-state">PLANNED</span></div>
       </div>
     </section>
