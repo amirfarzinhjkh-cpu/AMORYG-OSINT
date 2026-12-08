@@ -31,7 +31,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = os.getenv("DATABASE_PATH", "amoryg_osint.db")
 API_TOKEN = os.getenv("API_TOKEN", "")
 PUBLIC_SOURCE_DOMAINS = {x.strip().lower() for x in os.getenv("PUBLIC_SOURCE_DOMAINS", "").split(",") if x.strip()}
-USER_AGENT = "AMORYG-OSINT/0.3 (+public-source research; contact: project owner)"
+USER_AGENT = "AMORYG-OSINT/0.8 (+public-source research)"
 MAX_FEED_BYTES = 2_000_000
 GDELT_API = "https://api.gdeltproject.org/api/v2/doc/doc"
 GDELT_MIN_INTERVAL = 5.0
@@ -43,7 +43,7 @@ if not API_TOKEN:
 app = FastAPI(
     title="AMORYG OSINT API",
     version=APP_VERSION,
-    description="Evidence and case management for lawful public-source research. This API does not scrape Instagram."
+    description="Evidence and case management for lawful public-source research. No private Instagram content is accessed and no login or access-control bypass is performed."
 )
 
 origins = [x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip()]
