@@ -4,10 +4,10 @@ A privacy-conscious public-source research workspace with a case/evidence API.
 
 ## Current release
 
-**Alpha 0.3 — case/evidence backend plus allowlisted public RSS/Atom collection.**
+**Alpha 0.6 — multi-source public search UI plus case/evidence and RSS/Atom collection.**
 
 The repository now contains:
-- A Persian RTL browser prototype (index.html, style.css, script.js) with a demo case flow.
+- A Persian RTL browser UI served by FastAPI, with same-origin search and JSON export.
 - A FastAPI backend (app.py) for creating, viewing, and deleting cases and adding evidence records.
 - SQLite persistence, bearer-token authentication, input validation, and an HTTPS-only evidence-source URL policy.
 - A Render blueprint (render.yaml) with a persistent disk and generated API token.
@@ -40,9 +40,9 @@ See API.md for Render deployment, authentication, and local setup. Set a strong 
 
 1. Alpha 0.1: UI foundation and demo case flow — complete.
 2. Alpha 0.2: Case/evidence API, SQLite persistence, authentication, deployment blueprint — implemented; requires deployment testing.
-3. Alpha 0.3: Connect the frontend to the authenticated API and add evidence-entry/report screens.
-4. Alpha 0.4: Review and integrate permitted public-source adapters only.
-5. Alpha 0.5: Analysis and provenance-aware reporting.
+3. Alpha 0.5: Same-origin frontend and stateless public search — implemented.
+4. Alpha 0.6: Multi-source public index adapters — implemented; live provider availability varies.
+5. Next: provenance-aware case review, stronger matching, and more permitted public data sources.
 
 ## Licensing
 
