@@ -14,4 +14,4 @@ services:
       - key: CORS_ORIGINS
         value: ""
       - key: PUBLIC_SOURCE_DOMAINS
-        value: news.google.com,feeds.bbci.co.uk,feeds.npr.org,rss.dw.com
+        value: api.gdeltproject.org,feeds.bbci.co.uk,feeds.npr.org,rss.dw.com
