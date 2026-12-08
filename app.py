@@ -17,11 +17,14 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 from contextlib import contextmanager
 
-from fastapi import FastAPI, Header, HTTPException, Depends
+from fastapi import FastAPI, Header, HTTPException, Depends, Request
+from fastapi.responses import FileResponse
+from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.5.0"
+BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = os.getenv("DATABASE_PATH", "amoryg_osint.db")
 API_TOKEN = os.getenv("API_TOKEN", "")
 PUBLIC_SOURCE_DOMAINS = {x.strip().lower() for x in os.getenv("PUBLIC_SOURCE_DOMAINS", "").split(",") if x.strip()}
@@ -366,6 +369,67 @@ def search_public_sources(case_id: str, max_items: int = 25):
         "attribution": "GDELT Project — https://www.gdeltproject.org/"
     }
 
+
+
+@app.get("/", include_in_schema=False)
+def frontend_home():
+    return FileResponse(BASE_DIR / "index.html")
+
+@app.get("/style.css", include_in_schema=False)
+def frontend_css():
+    return FileResponse(BASE_DIR / "style.css", media_type="text/css")
+
+@app.get("/script.js", include_in_schema=False)
+def frontend_js():
+    return FileResponse(BASE_DIR / "script.js", media_type="application/javascript")
+
+class QuickSearchRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=80)
+    max_items: int = Field(default=25, ge=1, le=50)
+
+    @field_validator("username")
+    @classmethod
+    def clean_username(cls, value):
+        try:
+            return normalize_subject(value)
+        except ValueError as exc:
+            raise ValueError(str(exc)) from exc
+
+@app.post("/api/search/public")
+def quick_public_search(payload: QuickSearchRequest):
+    """Unauthenticated, stateless public-news search for the same-origin UI.
+
+    This route exposes no API token and stores no case data. GDELT's shared
+    process-wide cooldown limits request frequency. Results are unreviewed hits.
+    """
+    query = f'"{payload.username}"'
+    articles = search_gdelt(query, payload.max_items)
+    results = []
+    seen_urls = set()
+    for article in articles[:payload.max_items]:
+        title = str(article.get("title") or "").strip()[:500]
+        url = str(article.get("url") or "").strip()
+        if not title or not url or urlparse(url).scheme != "https" or url in seen_urls:
+            continue
+        seen_urls.add(url)
+        results.append({
+            "title": title,
+            "url": url,
+            "domain": str(article.get("domain") or "")[:255],
+            "indexed_at": str(article.get("seendate") or "")[:40] or None,
+            "status": "unreviewed_match",
+        })
+    return {
+        "username": payload.username,
+        "provider": "GDELT DOC 2.0",
+        "searched_at": now_iso(),
+        "items_seen": len(articles[:payload.max_items]),
+        "items_found": len(results),
+        "results": results,
+        "notice": "نتیجه فقط تطبیق عبارت در نمایه خبرهای عمومی است؛ هویت صاحب حساب یا ارتباط مطلب با او را اثبات نمی‌کند.",
+        "coverage": "خبرهای عمومی نمایه‌شده در GDELT طی سه ماه اخیر؛ نه کل وب و نه محتوای اینستاگرام.",
+        "attribution": "https://www.gdeltproject.org/"
+    }
 
 @app.get("/api/health")
 def health():
