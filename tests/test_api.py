@@ -19,7 +19,7 @@ def setup_function():
 def test_health_is_public():
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json()["version"] == "0.6.0"
+    assert response.json()["version"] == "0.7.0"
 
 def test_frontend_is_served_by_api():
     page = client.get("/")
@@ -83,6 +83,7 @@ def test_public_search_saves_gdelt_hits(monkeypatch):
     assert stored["evidence"][0]["field"] == "public_news_mention"
 
 def test_quick_search_aggregates_public_providers(monkeypatch):
+    monkeypatch.setattr(api, "search_bing_instagram_profiles", lambda username, limit: [])
     monkeypatch.setattr(api, "search_gdelt", lambda query, max_records=25: [{
         "title": "Public headline", "url": "https://news.example.org/story",
         "domain": "news.example.org", "seendate": "20261208120000",
@@ -103,7 +104,7 @@ def test_quick_search_aggregates_public_providers(monkeypatch):
     assert response.status_code == 200
     payload = response.json()
     assert payload["items_found"] == 4
-    assert payload["provider_count"] == 4
+    assert payload["provider_count"] == 5
     assert {x["provider"] for x in payload["results"]} == {"GDELT", "Wikipedia", "Wikidata", "GitHub"}
     assert all(x["status"] == "unreviewed_match" for x in payload["results"])
     bad = client.post("/api/search/public", json={"username": "bad username"})
@@ -111,11 +112,12 @@ def test_quick_search_aggregates_public_providers(monkeypatch):
 
 
 def test_quick_search_returns_partial_results_if_provider_fails(monkeypatch):
+    monkeypatch.setattr(api, "search_bing_instagram_profiles", lambda username, limit: [])
     monkeypatch.setattr(api, "search_gdelt", lambda query, max_records=25: [])
     monkeypatch.setattr(api, "search_wikipedia", lambda username, limit: [])
     monkeypatch.setattr(api, "search_wikidata", lambda username, limit: [])
     monkeypatch.setattr(api, "search_github_users", lambda username, limit: (_ for _ in ()).throw(RuntimeError("upstream unavailable")))
     response = client.post("/api/search/public", json={"username": "sample_user"})
     assert response.status_code == 200
-    assert response.json()["provider_count"] == 3
+    assert response.json()["provider_count"] == 4
     assert response.json()["providers"][-1]["status"] == "unavailable"
