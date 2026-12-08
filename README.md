@@ -13,7 +13,7 @@ The repository now contains:
 - A Render blueprint (render.yaml) with a persistent disk and generated API token.
 - API setup and endpoint documentation in API.md.
 
-The browser prototype still runs in demo/local mode; it is not yet wired to the backend. The backend does not scrape Instagram or fetch profile content. Evidence is entered by an authorized operator from lawful public sources.
+The Persian RTL browser UI is wired to the same-origin FastAPI search endpoint. Alpha 0.7 adds a Bing RSS adapter that searches only search-engine-indexed Instagram profile URLs. It does not fetch Instagram pages, bypass login, or access private content. A returned URL is only a candidate: the account may have changed, been removed, or be unindexed, and its privacy status is not verified.
 
 ## Intended scope
 
