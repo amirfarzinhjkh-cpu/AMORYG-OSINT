@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b10">
+  <meta name="description" content="AMORYG OSINT — فضای تحلیل منابع عمومی با ثبت شواهد و سطح اطمینان">
+  <title>AMORYG OSINT — Public Intelligence Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="AMORYG OSINT home"><span class="brand-mark">A<span>/</span></span><span>AMORYG <small>OSINT WORKSPACE</small></span></a>
+    <div class="top-meta"><span class="status-dot"></span><span>PUBLIC-SOURCE MODE</span><span class="version">ALPHA 0.1</span></div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <div class="eyebrow"><span class="eyebrow-line"></span> OPEN SOURCE INTELLIGENCE / 001</div>
+      <h1>ردیابیِ <em>شواهد</em>، نه حدس‌ها.</h1>
+      <p>فضای تحلیل داده‌های عمومی با ثبت منبع، زمان مشاهده و سطح اطمینان. هر نتیجه باید قابل بررسی و بازتولید باشد.</p>
+    </section>
+
+    <section class="workspace">
+      <div class="section-head"><div><span class="kicker">01 / NEW CASE</span><h2>شروع بررسی</h2></div><span class="lock-label"> <span>●</span> PUBLIC DATA ONLY</span></div>
+      <form id="case-form" class="search-panel">
+        <label for="username">شناسه عمومی یا لینک پروفایل</label>
+        <div class="search-row">
+          <div class="input-wrap"><span class="at">@</span><input id="username" name="username" value="emmiss_seq" maxlength="80" autocomplete="off" placeholder="username یا https://..." required></div>
+          <button type="submit"><span>ایجاد پرونده</span><b>←</b></button>
+        </div>
+        <div class="form-foot"><span>نمونه ورودی برای تست رابط کاربری</span><span>بدون ورود به حساب کاربری</span></div>
+      </form>
+    </section>
+
+    <section class="notice" role="note"><span class="notice-icon">i</span><div><strong>محدودیت دسترسی</strong><p>این نسخه فقط رابط و جریان کاری آزمایشی است و داده زنده اینستاگرام دریافت نمی‌کند. آیدی به‌تنهایی دسترسی به دایرکت، لایک‌های خصوصی، ریپلای استوری یا محتوای حساب خصوصی ایجاد نمی‌کند.</p></div></section>
+
+    <section id="report" class="report hidden" aria-live="polite">
+      <div class="section-head"><div><span class="kicker">02 / CASE OVERVIEW</span><h2>نمای پرونده</h2></div><span class="demo-tag">DEMO DATA</span></div>
+      <div class="case-strip"><div><small>CASE IDENTIFIER</small><strong id="case-id">AMY-0001</strong></div><div><small>SUBJECT INPUT</small><strong id="subject">@emmiss_seq</strong></div><div><small>COLLECTED AT</small><strong id="created-at">—</strong></div></div>
+      <div class="metrics">
+        <article class="metric"><span>منابع ثبت‌شده</span><strong>۰</strong><small>در انتظار اتصال منبع</small></article>
+        <article class="metric"><span>شواهد تأییدشده</span><strong>۰</strong><small>بدون داده ساختگی</small></article>
+        <article class="metric"><span>سطح اطمینان</span><strong>—</strong><small>هنوز قابل محاسبه نیست</small></article>
+      </div>
+      <div class="empty-state"><div class="empty-glyph">⌕</div><h3>هنوز شواهدی ثبت نشده است</h3><p>پس از اتصال یک منبع عمومی مجاز، هر مشاهده با لینک منبع، زمان ثبت و سطح اطمینان در این بخش نمایش داده می‌شود.</p></div>
+      <div class="report-actions"><button id="export-btn" class="secondary" type="button">خروجی JSON پرونده</button><button id="reset-btn" class="ghost" type="button">بستن پرونده</button></div>
+    </section>
+
+    <section class="roadmap">
+      <div class="section-head"><div><span class="kicker">03 / BUILD STATUS</span><h2>نقشه توسعه</h2></div><span class="progress-label">PHASE 01 — UI FOUNDATION</span></div>
+      <div class="phase-list">
+        <div class="phase done"><span class="phase-number">01</span><div><strong>رابط و ساختار پرونده</strong><small>ورودی، نمای پرونده، خروجی اولیه</small></div><span class="phase-state">READY</span></div>
+        <div class="phase active"><span class="phase-number">02</span><div><strong>مدل شواهد و منابع</strong><small>ثبت URL، زمان، نوع داده و اطمینان</small></div><span class="phase-state">NEXT</span></div>
+        <div class="phase"><span class="phase-number">03</span><div><strong>اتصال منابع عمومی مجاز</strong><small>بدون دور زدن محدودیت‌های پلتفرم</small></div><span class="phase-state">PLANNED</span></div>
+        <div class="phase"><span class="phase-number">04</span><div><strong>تحلیل و گزارش</strong><small>تفکیک واقعیت، استنباط و داده ناموجود</small></div><span class="phase-state">PLANNED</span></div>
+      </div>
+    </section>
+    <footer><span>AMORYG OSINT <b>·</b> BUILT FOR TRACEABLE RESEARCH</span><span>NO PRIVATE-DATA ACCESS <b>·</b> NO UNSOURCED CLAIMS</span></footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
