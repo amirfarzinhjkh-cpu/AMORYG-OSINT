@@ -6,6 +6,7 @@ const resultCount=document.querySelector("#result-count");
 const createdAt=document.querySelector("#created-at");
 const resultState=document.querySelector("#result-state");
 const resultsList=document.querySelector("#results-list");
+const providerStatus=document.querySelector("#provider-status");
 const metricResults=document.querySelector("#metric-results");
 const exportButton=document.querySelector("#export-btn");
 const resetButton=document.querySelector("#reset-btn");
@@ -29,6 +30,13 @@ function normalizeInput(value){
 function faNumber(value){return new Intl.NumberFormat("fa-IR").format(value)}
 function renderResults(data){
   resultsList.replaceChildren();
+  providerStatus.replaceChildren();
+  (data.providers||[]).forEach(provider=>{
+    const chip=document.createElement("span");
+    chip.className="provider-chip "+(provider.status==="ok"?"provider-ok":"provider-fail");
+    chip.textContent=provider.provider+" · "+(provider.status==="ok"?"فعال":"در دسترس نیست")+(provider.status==="ok"?" · "+faNumber(provider.items):"");
+    providerStatus.append(chip);
+  });
   if(!data.results.length){
     const empty=document.createElement("div");empty.className="empty-state";
     const h=document.createElement("h3");h.textContent="نتیجه‌ای در این جست‌وجو پیدا نشد";
@@ -42,9 +50,10 @@ function renderResults(data){
     const domain=document.createElement("span");domain.className="result-domain";domain.textContent=item.domain||"منبع عمومی";
     top.append(number,domain);
     const title=document.createElement("h3");title.textContent=item.title;
-    const meta=document.createElement("p");meta.className="result-meta";meta.textContent=item.indexed_at?("زمان نمایه‌شدن: "+item.indexed_at):"زمان نمایه‌شدن در داده منبع موجود نیست";
+    const meta=document.createElement("p");meta.className="result-meta";meta.textContent=(item.provider||"منبع عمومی")+(item.indexed_at?(" · زمان نمایه‌شدن: "+item.indexed_at):"");
+    const snippet=document.createElement("p");snippet.className="result-snippet";snippet.textContent=item.snippet||"این نتیجه فقط یک تطبیق در منبع عمومی است و نیاز به بررسی انسانی دارد.";
     const link=document.createElement("a");link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="بازکردن منبع ↗";
-    card.append(top,title,meta,link);resultsList.append(card);
+    card.append(top,title,meta,snippet,link);resultsList.append(card);
   });
 }
 form.addEventListener("submit",async event=>{
@@ -52,7 +61,7 @@ form.addEventListener("submit",async event=>{
   let username;
   try{username=normalizeInput(input.value)}catch(error){window.alert(error.message);return}
   searchButton.disabled=true;searchButton.querySelector("span").textContent="در حال جست‌وجو…";
-  report.classList.remove("hidden");resultState.textContent="SEARCHING";resultsList.replaceChildren();
+  report.classList.remove("hidden");resultState.textContent="SEARCHING";resultsList.replaceChildren();providerStatus.replaceChildren();
   const loading=document.createElement("div");loading.className="empty-state";loading.textContent="در حال جست‌وجو در نمایه خبرهای عمومی…";resultsList.append(loading);
   report.scrollIntoView({behavior:"smooth",block:"start"});
   try{
@@ -81,5 +90,5 @@ exportButton.addEventListener("click",()=>{
   a.href=url;a.download="amoryg-osint-"+activeReport.username+".json";a.click();URL.revokeObjectURL(url);
 });
 resetButton.addEventListener("click",()=>{
-  activeReport=null;report.classList.add("hidden");resultsList.replaceChildren();input.focus();
+  activeReport=null;report.classList.add("hidden");resultsList.replaceChildren();providerStatus.replaceChildren();input.focus();
 });
