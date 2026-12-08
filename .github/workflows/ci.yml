@@ -19,6 +19,7 @@ jobs:
           pip install pytest
       - name: Run tests
         env:
+          PYTHONPATH: .
           API_TOKEN: ci-test-token
           DATABASE_PATH: /tmp/amoryg-osint-ci.db
           PUBLIC_SOURCE_DOMAINS: example.org
