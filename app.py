@@ -9,6 +9,7 @@ import json
 import socket
 import ipaddress
 import urllib.robotparser
+from importlib import resources
 
 import httpx
 import feedparser
@@ -561,23 +562,31 @@ def search_bing_web_mentions(username: str, limit: int):
         raise RuntimeError("Bing web search response exceeded size limit")
     feed = feedparser.parse(response.content)
     items, seen = [], set()
-    for entry in feed.entries[:min(limit, 15)]:
+    needle = username.casefold()
+    for entry in feed.entries[:min(limit * 4, 60)]:
         url = str(entry.get("link") or "").strip()
         parsed = urlparse(url)
         if parsed.scheme != "https" or not parsed.hostname:
+            continue
+        title = BeautifulSoup(str(entry.get("title") or ""), "html.parser").get_text(" ", strip=True)[:300]
+        snippet = BeautifulSoup(str(entry.get("description") or ""), "html.parser").get_text(" ", strip=True)[:500]
+        # Bing can return unrelated pages despite exact-phrase queries; require the exact handle.
+        if needle not in " ".join((url, title, snippet)).casefold():
             continue
         key = url.split("#", 1)[0].lower()
         if key in seen:
             continue
         seen.add(key)
         items.append({
-            "title": BeautifulSoup(str(entry.get("title") or ""), "html.parser").get_text(" ", strip=True)[:300],
+            "title": title or f"Public web mention: {username}",
             "url": url,
             "domain": parsed.hostname,
             "indexed_at": None,
             "provider": "Bing Web Search",
-            "snippet": BeautifulSoup(str(entry.get("description") or ""), "html.parser").get_text(" ", strip=True)[:500],
+            "snippet": snippet,
         })
+        if len(items) >= limit:
+            break
     return items
 
 
@@ -690,6 +699,8 @@ def search_hikerapi_profile(username: str, limit: int):
             response = client.get(url, params={"username": username})
         if response.status_code == 401 or response.status_code == 403:
             raise RuntimeError("HikerAPI rejected the API key or account permissions")
+        if response.status_code == 402:
+            raise RuntimeError("HikerAPI payment required (HTTP 402). Check account balance or plan in the HikerAPI dashboard; this is not evidence that the API key is invalid.")
         if response.status_code == 404:
             return []
         if response.status_code == 429:
@@ -795,7 +806,11 @@ async def search_maigret_accounts(username: str, limit: int):
     """Maigret check with conservative limits and profile parsing disabled."""
     from maigret import search as maigret_search
     from maigret.sites import MaigretDatabase
-    database = MaigretDatabase().load_from_path("maigret/resources/data.json")
+    # Resolve the dataset from the installed package, not the process working directory.
+    dataset = resources.files("maigret").joinpath("resources", "data.json")
+    if not dataset.is_file():
+        raise RuntimeError("Maigret package data file resources/data.json is missing from the installed distribution")
+    database = MaigretDatabase().load_from_path(str(dataset))
     sites = database.ranked_sites_dict(
         top=min(80, max(30, limit * 3)),
         excluded_tags=["nsfw", "dating"],
@@ -916,7 +931,9 @@ async def quick_public_search_progress(payload: QuickSearchRequest, request: Req
             })
         yield _sse("complete", {
             "username": payload.username, "searched_at": now_iso(),
-            "provider_count": sum(p["status"] == "ok" for p in all_statuses),
+            "provider_count": len(all_statuses),
+            "successful_provider_count": sum(p["status"] == "ok" for p in all_statuses),
+            "failed_provider_count": sum(p["status"] != "ok" for p in all_statuses),
             "providers": all_statuses, "items_found": len(all_results),
             "results": all_results,
             "notice": "نتایج تطبیق عمومی هستند؛ هویت یا ارتباط حساب‌ها با یک شخص اثبات نمی‌شود.",
@@ -979,8 +996,9 @@ def quick_public_search(payload: QuickSearchRequest, request: Request):
     return {
         "username": payload.username,
         "searched_at": now_iso(),
-        "provider_count": sum(p["status"] == "ok" for p in providers),
-        "providers": providers,
+        "provider_count": len(providers),
+        "successful_provider_count": sum(p["status"] == "ok" for p in providers),
+        "failed_provider_count": sum(p["status"] != "ok" for p in providers),
         "items_found": len(results),
         "results": results,
         "notice": "این نتایج تطبیق متنی/نمایه‌ای هستند؛ هویت، مالکیت حساب یا ارتباط نتیجه با شخص را اثبات نمی‌کنند.",
