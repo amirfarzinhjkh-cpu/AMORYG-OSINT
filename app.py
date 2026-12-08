@@ -1,6 +1,13 @@
 import os
 import re
 import json
+import socket
+import ipaddress
+import urllib.robotparser
+
+import httpx
+import feedparser
+from bs4 import BeautifulSoup
 import hmac
 import sqlite3
 import uuid
@@ -12,9 +19,12 @@ from fastapi import FastAPI, Header, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 DB_PATH = os.getenv("DATABASE_PATH", "amoryg_osint.db")
 API_TOKEN = os.getenv("API_TOKEN", "")
+PUBLIC_SOURCE_DOMAINS = {x.strip().lower() for x in os.getenv("PUBLIC_SOURCE_DOMAINS", "").split(",") if x.strip()}
+USER_AGENT = "AMORYG-OSINT/0.3 (+public-source research; contact: project owner)"
+MAX_FEED_BYTES = 2_000_000
 if not API_TOKEN:
     raise RuntimeError("API_TOKEN is required. Set a long random secret before starting the API.")
 
@@ -132,6 +142,123 @@ class EvidenceCreate(BaseModel):
         if value and value.tzinfo is None:
             raise ValueError("observed_at must include a timezone.")
         return value
+
+
+def ensure_public_host(host: str):
+    try:
+        records = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    except socket.gaierror:
+        raise HTTPException(status_code=400, detail="Source host could not be resolved.")
+    addresses = {record[4][0] for record in records}
+    if not addresses:
+        raise HTTPException(status_code=400, detail="Source host has no public address.")
+    for raw_ip in addresses:
+        ip = ipaddress.ip_address(raw_ip)
+        if not ip.is_global:
+            raise HTTPException(status_code=400, detail="Private, local, or reserved network targets are blocked.")
+    return addresses
+
+def fetch_public_url(url: str) -> tuple[int, str, str]:
+    try:
+        validate_source(url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    parsed = urlparse(url)
+    host = parsed.hostname.lower()
+    if not any(host == domain or host.endswith("." + domain) for domain in PUBLIC_SOURCE_DOMAINS):
+        raise HTTPException(status_code=403, detail="Source domain is not in PUBLIC_SOURCE_DOMAINS allowlist.")
+    ensure_public_host(host)
+    try:
+        with httpx.Client(timeout=12.0, follow_redirects=False, headers={"User-Agent": USER_AGENT}) as client:
+            with client.stream("GET", url) as response:
+                if response.status_code in {301, 302, 303, 307, 308}:
+                    raise HTTPException(status_code=400, detail="Redirects are disabled for source safety.")
+                if response.status_code >= 400:
+                    raise HTTPException(status_code=502, detail=f"Source returned HTTP {response.status_code}.")
+                chunks = []
+                total = 0
+                for chunk in response.iter_bytes():
+                    total += len(chunk)
+                    if total > MAX_FEED_BYTES:
+                        raise HTTPException(status_code=413, detail="Feed exceeds the 2 MB collection limit.")
+                    chunks.append(chunk)
+                return response.status_code, response.headers.get("content-type", ""), b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not retrieve the public source.") from exc
+
+def check_robots(feed_url: str):
+    parsed = urlparse(feed_url)
+    robots_url = f"https://{parsed.hostname}/robots.txt"
+    status, _, body = fetch_public_url(robots_url)
+    if status == 404:
+        return
+    parser = urllib.robotparser.RobotFileParser()
+    parser.set_url(robots_url)
+    parser.parse(body.splitlines())
+    if not parser.can_fetch(USER_AGENT, feed_url):
+        raise HTTPException(status_code=403, detail="The source robots.txt disallows automated access to this feed.")
+
+class RSSCollect(BaseModel):
+    feed_url: str = Field(min_length=12, max_length=2048)
+    max_items: int = Field(default=10, ge=1, le=20)
+
+    @field_validator("feed_url")
+    @classmethod
+    def valid_feed_url(cls, value):
+        try:
+            return validate_source(value)
+        except ValueError as exc:
+            raise ValueError(str(exc)) from exc
+
+@app.post("/api/cases/{case_id}/collect/rss", dependencies=[Depends(require_token)])
+def collect_rss(case_id: str, payload: RSSCollect):
+    with db() as conn:
+        exists = conn.execute("SELECT 1 FROM cases WHERE case_id=?", (case_id,)).fetchone()
+        if not exists:
+            raise HTTPException(status_code=404, detail="Case not found")
+
+    check_robots(payload.feed_url)
+    _, content_type, body = fetch_public_url(payload.feed_url)
+    parsed_feed = feedparser.parse(body)
+    if not parsed_feed.entries:
+        raise HTTPException(status_code=422, detail="No RSS or Atom entries were found at this URL.")
+
+    added = []
+    stamp = now_iso()
+    for entry in parsed_feed.entries[:payload.max_items]:
+        title = BeautifulSoup(str(entry.get("title", "")), "html.parser").get_text(" ", strip=True)[:500]
+        summary = BeautifulSoup(str(entry.get("summary", "")), "html.parser").get_text(" ", strip=True)[:2500]
+        link = str(entry.get("link", "")).strip()
+        if not title or not link or urlparse(link).scheme != "https":
+            continue
+        value = title + (("\\n" + summary) if summary else "")
+        with db() as conn:
+            duplicate = conn.execute(
+                "SELECT 1 FROM evidence WHERE case_id=? AND source_url=? AND field='rss_item'",
+                (case_id, link)
+            ).fetchone()
+            if duplicate:
+                continue
+            evidence_id = "EVD-" + uuid.uuid4().hex[:12].upper()
+            conn.execute("""INSERT INTO evidence
+                (evidence_id, case_id, claim_type, field, value, source_url, observed_at, confidence, notes)
+                VALUES (?, ?, 'fact', 'rss_item', ?, ?, ?, 65, ?)""",
+                (evidence_id, case_id, value, link, stamp,
+                 "Observed as an item in a public RSS/Atom feed. This verifies feed content, not the truth of the article's claims."))
+        added.append({"evidence_id": evidence_id, "title": title, "source_url": link})
+
+    with db() as conn:
+        conn.execute("UPDATE cases SET updated_at=? WHERE case_id=?", (stamp, case_id))
+    return {
+        "case_id": case_id,
+        "feed_url": payload.feed_url,
+        "content_type": content_type,
+        "items_seen": min(len(parsed_feed.entries), payload.max_items),
+        "items_added": len(added),
+        "items": added,
+        "collected_at": stamp,
+        "method": "RSS/Atom public feed; allowlisted domain; robots.txt respected; redirects disabled"
+    }
 
 @app.get("/api/health")
 def health():
