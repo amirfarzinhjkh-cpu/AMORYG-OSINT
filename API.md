@@ -1,9 +1,9 @@
-# AMORYG OSINT API — Alpha 0.5
+# AMORYG OSINT API — Alpha 0.6
 
-The FastAPI service now serves the Persian web UI and a same-origin public-news search. It supports authenticated case/evidence management, public RSS/Atom collection, and public news-index search through GDELT DOC 2.0. It does **not** scrape Instagram or access private activity.
+The FastAPI service now serves the Persian web UI and a same-origin multi-source public search. It supports authenticated case/evidence management, public RSS/Atom collection, and stateless search across GDELT DOC 2.0, Wikipedia, Wikidata, and GitHub's public user-search API. It does **not** scrape Instagram or access private activity.
 
 ## Web UI
-Open the Render service root URL. The browser calls `POST /api/search/public` on the same origin. No API token is shipped to the browser. The quick-search endpoint is stateless and uses GDELT's shared process-wide cooldown; do not treat it as an unrestricted high-volume search service.
+Open the Render service root URL. The browser calls `POST /api/search/public` on the same origin. No API token is shipped to the browser. The quick-search endpoint is stateless. GDELT and GitHub impose upstream rate limits; provider failures are reported independently and partial results are returned.
 
 ## Authentication
 All case, evidence, RSS, and case-specific public-search endpoints require `Authorization: Bearer YOUR_API_TOKEN`. `GET /api/health` and the stateless `POST /api/search/public` UI endpoint are public. Keep `API_TOKEN` secret.
@@ -20,9 +20,9 @@ All case, evidence, RSS, and case-specific public-search endpoints require `Auth
 - `DELETE /api/cases/{case_id}` — delete a case and evidence.
 
 ## Search coverage and interpretation
-GDELT DOC 2.0 searches public online news indexed during the rolling three-month window. It does not search the whole web or Instagram content. A username match is an unreviewed text match, not proof of identity, account ownership, or relevance. Open and assess each source manually. Results returned by the UI are not persisted.
+The multi-source endpoint queries public indexes/APIs only: GDELT DOC 2.0 (rolling three-month news window), Wikipedia, Wikidata, and GitHub public user search. It does not search the whole web or Instagram content. A username match is an unreviewed text match, not proof of identity, account ownership, or relevance. Open and assess each source manually. Results returned by the UI are not persisted.
 
-Attribution: GDELT Project — https://www.gdeltproject.org/
+Attribution: GDELT — https://www.gdeltproject.org/ ; MediaWiki API — https://www.mediawiki.org/wiki/API ; GitHub REST API — https://docs.github.com/en/rest/search/search
 
 ## RSS/Atom collection
 HTTPS only on `PUBLIC_SOURCE_DOMAINS`; private/reserved IPs are rejected, redirects disabled, responses capped at 2 MB, robots.txt checked, and item URLs deduplicated. Use only feeds whose providers permit the intended access.
