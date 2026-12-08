@@ -36,3 +36,14 @@ pip install -r requirements.txt
 export API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
 uvicorn app:app --reload
 ```
+
+
+## Live multi-provider search
+
+`POST /api/search/progress` accepts the same JSON body as `/api/search/public`:
+
+    {"username":"example_user","max_items":25}
+
+It returns Server-Sent Events (`text/event-stream`). Each `progress` event contains `completed`, `total`, `percent`, provider statuses, and accumulated results. The final `complete` event contains the full result set and summary. The percentage is the share of providers that have completed, including providers that returned an error; it is not a measure of global web coverage.
+
+The Alpha 0.8 provider set is Bing Instagram index, Bing general web, GDELT, Wikipedia, Wikidata, GitHub, GitLab, Stack Overflow, Bluesky, Reddit, Sherlock, and Maigret. Maigret and Sherlock are limited to public username checks; Maigret profile parsing is disabled. Neither engine is configured with cookies, authenticated sessions, proxies, or access-control bypasses.
