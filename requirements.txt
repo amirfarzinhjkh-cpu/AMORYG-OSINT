@@ -3,6 +3,6 @@ uvicorn[standard]==0.34.0
 pydantic==2.10.6
 httpx==0.28.1
 feedparser==6.0.11
-beautifulsoup4==4.13.3
+beautifulsoup4==4.14.3
 maigret==0.6.7
 sherlock-project==0.16.2
