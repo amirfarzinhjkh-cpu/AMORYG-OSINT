@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 import app as api
 
 client = TestClient(api.app)
-AUTH = {"Authorization": "Bearer test-token"}
+AUTH = {"Authorization": "Bearer " + os.environ["API_TOKEN"]}
 
 def setup_function():
     api.DB_PATH = "/tmp/amoryg-osint-tests.db"
